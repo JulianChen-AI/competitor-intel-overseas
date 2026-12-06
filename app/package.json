@@ -1,0 +1,14 @@
+{
+  "name": "competitor-intel-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "竞品情报台 · 公网演示版（数据已脱敏、只读）",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

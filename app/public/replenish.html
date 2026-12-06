@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head><script src="/demo-badge.js"></script><script src="/ui-shell.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>销量与补货</title>
+<!--
+  设计说明（写给以后接手的人，也写给 主管 的主管视角）
+
+  这是什么：运营部「销量与补货」看板（门锁、电工各一个妙搭应用，同一份页面）。数据是领星只读拉取的快照（取数时刻见页面顶栏），
+  由 data/prototype-replenish-2026-10-13/replenish_model.py 按固定公式算好。
+  2026-10-21 二期 A 批：近 60 / 90 天销量、5 窗口加权日均、在库库龄 5 档、海外仓 / 本地仓供给口径药丸（默认只看 FBA）、默认按级别排序、
+  快照警示阈值 2 天 → 8 天、403 提示（见 build_proto.py 的 ONLINE_START）。原型版把数据直接嵌在页面里；线上版（本文件在
+  fullstack/client/public/replenish.html 时）打开后读 /api/replenish/board。
+  2026-10-21 二期 B 批（写通道）：线上版的「级别 / 运输 / 箱规 / 日均权重 / 备注 / 确认 / 每月人工预估」会存库、留痕，
+  且只能改自己名下的 ASIN（管理员不限）——真正的闸在服务端（replenish.authz.ts），页面只是不显示输入框。
+  补货公式在页面里有一份（makeModel，用来在你改权重 / 填人工预估后当场重算），Python 里一份（出 AI 预估、做回测、独立复核）；
+  两份用同一批数据对过（test_plan_parity.py），改公式必须两边一起改、测试要绿。没改过的行直接用 Python 预算好的结果。
+  原型版（没有 API）不存任何东西：「级别 / 运输方式」改了只在本页内存里变，刷新还原。
+  页面源码只有 data/prototype-replenish-2026-10-13/template.html 一份，线上页由 build_proto.py --online-out 生成 —— 别直接改线上这份。
+  零架构权威（《软件开发流程规范》§6.3）：这里的字段名、页面结构都不是接口约定。
+
+  视觉方向：沿用现有看板（board.html）的 token —— 深色默认 + 苹果系统色浅色两套。
+  理由：妙搭 design-guide 第一条「只改局部页面、没要求换整体视觉时沿用已有设计」；预置风格里对得上的都没有深色版。
+  在原有 token 里做的改变：内容区平面化（无阴影 / 光晕）、状态不用 emoji、数字一律等宽对齐。
+
+  签名元素：「库存跑道」—— 一根横条同时画出「现有库存能撑几天」和「补一单要等几天才到」。
+  条比前置期（交期 + 头程 + 安全）短 = 来不及，红；条比前置期长但不到 60 天 = 刚好，黄；够长 = 绿。
+  替代 Excel 里 S / U / AC 三个日期列，一眼看出哪一行要动。
+
+  数据忠实度：每个数字都能追到取数来源；拿不到的写「—」，不编。预测由固定公式算（见「参数与口径」），不是 AI 心算。
+-->
+<style>
+:root{
+  --bg0:#0b0e20; --bg1:#141838; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.14);
+  --ink:#eef0fb; --sub:#a7adcf; --faint:#6f76a3;
+  --acc:#7c8cff; --acc2:#a78bfa; --accbg:rgba(124,140,255,.14);
+  --red:#ff5c72; --redbg:rgba(255,92,114,.14); --green:#37d39b; --greenbg:rgba(55,211,155,.14);
+  --amber:#fbbf24; --amberbg:rgba(251,191,36,.14); --gray:#8b91b8; --graybg:rgba(139,145,184,.12);
+  --solid:#171b38; --solid2:#1e2344; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --stick:#161a3a;
+  color-scheme:dark;
+}
+html[data-theme="light"]{
+  --bg0:#f2f2f7; --bg1:#e9e9ef; --panel:#ffffff; --panel2:#f7f7fa; --solid:#ffffff; --solid2:#f7f7fa;
+  --line:rgba(60,60,67,.12); --line2:rgba(60,60,67,.20);
+  --ink:#1d1d1f; --sub:rgba(60,60,67,.68); --faint:rgba(60,60,67,.42);
+  --acc:#007aff; --acc2:#5856d6; --accbg:rgba(0,122,255,.10);
+  --red:#ff3b30; --redbg:rgba(255,59,48,.10); --green:#34c759; --greenbg:rgba(52,199,89,.12);
+  --amber:#ff9500; --amberbg:rgba(255,149,0,.12); --gray:#8e8e93; --graybg:rgba(142,142,147,.12);
+  --stick:#ffffff;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-size:14.5px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+  background:radial-gradient(1200px 600px at 12% -8%,rgba(124,140,255,.14),transparent 60%),linear-gradient(160deg,var(--bg0),var(--bg1));background-attachment:fixed}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.faint{color:var(--faint)} .sub{color:var(--sub)}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+
+/* 原型控制条（不是页面的一部分） */
+.proto{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 16px;background:var(--solid2);
+  border-bottom:1px dashed var(--line2);font-size:13px;color:var(--sub)}
+.proto b{color:var(--ink)} .proto .grow{flex:1}
+.proto .tag{font-size:11.5px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:5px;border:1px dashed var(--amber);color:var(--amber)}
+.proto a,.proto .tbtn{color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:3px 10px;font-size:13px;text-decoration:none}
+
+/* 外壳 */
+.app{display:flex;min-height:calc(100vh - 38px)}
+.side{width:224px;flex:none;padding:18px 12px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 4px}
+.brand .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:linear-gradient(135deg,#7c8cff,#a78bfa);color:#fff}
+.brand .bt{font-size:15px;font-weight:700} .brand .bs{font-size:11.5px;color:var(--faint)}
+.navg{display:flex;flex-direction:column;gap:3px}
+.navg .gl{font-size:12px;color:var(--faint);letter-spacing:1px;font-weight:600;padding:4px 8px}
+.navg .it{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:9px;color:var(--sub);font-size:14px;border:1px solid transparent}
+.navg .it.ghost{opacity:.55}
+.navg .it.on{background:var(--accbg);color:var(--ink);border-color:var(--line2);font-weight:600}
+.navg .hint{font-size:12px;color:var(--faint);padding:2px 10px;line-height:1.5}
+.mainwrap{flex:1;min-width:0}
+.main{min-width:0;padding:20px 24px 70px}
+
+/* 页头 */
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.ph h1{font-size:23px;font-weight:700;letter-spacing:.3px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.chip.warn{border-color:var(--amber);color:var(--ink)} .chip.warn .dot{background:var(--amber)}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;padding:6px 12px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);color:var(--ink)}
+.btn:hover{background:var(--panel2)}
+.btn.pri{background:var(--accbg);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
+
+/* 人名页签 / 视图页签 */
+.ptabs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px}
+.ptab{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--sub);font-size:14px}
+.ptab:hover{color:var(--ink)}
+.ptab.on{background:var(--accbg);color:var(--ink);border-color:color-mix(in srgb,var(--acc) 55%,transparent);font-weight:600}
+.ptab .n{font-family:var(--mono);font-size:12.5px;color:var(--faint)}
+.ptab .rd{font-family:var(--mono);font-size:11.5px;color:#fff;background:var(--red);border-radius:999px;padding:0 6px;line-height:17px}
+.ptab .xc{font-size:11px;color:var(--amber);border:1px dashed var(--amber);border-radius:5px;padding:0 5px}
+.vtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.vtab{padding:8px 16px;color:var(--sub);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.vtab:hover{color:var(--ink)}
+.vtab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--acc)}
+
+/* 通用块 */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.sec{margin-top:20px}
+.sh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.sh h2{font-size:16.5px;font-weight:700} .sh .note{font-size:13px;color:var(--faint)}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;line-height:1;padding:4px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);white-space:nowrap}
+.pill.good{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent);background:var(--greenbg)}
+.pill.warn{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:var(--amberbg)}
+.pill.bad{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,transparent);background:var(--redbg)}
+.pill.acc{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:var(--accbg)}
+.pill.none{color:var(--sub);background:var(--graybg)}
+.pill.dash{border-style:dashed}
+.banner{display:flex;gap:12px;align-items:flex-start;padding:11px 15px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);font-size:13.5px;margin-bottom:12px}
+.banner.warn{border-color:var(--amber);background:var(--amberbg)}
+.empty{padding:22px;text-align:center;color:var(--sub);font-size:14px}
+
+/* 本周该下的单 */
+.week{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.wk{padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--panel);display:flex;flex-direction:column;gap:5px;text-align:left}
+.wk:hover{background:var(--panel2)}
+.wk.hot{border-color:color-mix(in srgb,var(--red) 55%,transparent)}
+.wk .t{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.wk .nm{font-weight:700;font-size:15px} .wk .ow{font-size:12.5px;color:var(--faint)}
+.wk .when{font-family:var(--mono);font-size:14px;font-weight:700}
+.wk .when.now{color:var(--red)}
+.wk .q{font-size:13px;color:var(--sub)}
+
+/* 工具条 */
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg button{padding:5px 12px;font-size:13.5px;color:var(--sub);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button.on{background:var(--accbg);color:var(--ink);font-weight:600}
+.fchips{display:flex;gap:6px;flex-wrap:wrap}
+.fchip{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);font-size:13px;color:var(--sub)}
+.fchip b{font-family:var(--mono);color:var(--ink)}
+.fchip.on{border-color:var(--acc);background:var(--accbg);color:var(--ink)}
+.fchip.red b{color:var(--red)} .fchip.amb b{color:var(--amber)}
+.inp{background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:5px 10px;font-size:13.5px;min-width:200px}
+.sel{background:var(--solid);border:1px solid var(--line2);border-radius:7px;padding:2px 4px;font-size:13px}
+.sel.chg{border-color:var(--amber);background:var(--amberbg)}
+.gtog{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--faint)}
+
+/* 主表 */
+.twrap{overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel);max-height:calc(100vh - 150px)}
+table.t{border-collapse:separate;border-spacing:0;font-size:13.5px;min-width:100%}
+.t th,.t td{padding:7px 9px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;vertical-align:middle;background:transparent}
+.t th{position:sticky;background:var(--stick);color:var(--sub);font-weight:600;font-size:12.5px;z-index:3}
+.t tr.gh th{top:0;text-align:left;border-top:3px solid var(--gc,var(--line2));font-size:12px;letter-spacing:.5px;color:var(--ink)}
+.t tr.ch th{top:30px;z-index:3}
+.t td.l,.t th.l{text-align:left}
+.t td.c,.t th.c{text-align:center}
+.t .stk{position:sticky;left:0;z-index:2;background:var(--stick);min-width:290px;max-width:290px;white-space:normal;box-shadow:inset -1px 0 0 var(--line)}
+/* 产品缩略图：亚马逊主图本来就是白底，深色主题下做成一块白瓷砖，不要把图抠进深色背景里 */
+.idrow{display:flex;gap:10px;align-items:center}
+.idrow>div{min-width:0}
+.th{width:46px;height:46px;flex:none;border-radius:8px;object-fit:contain;background:#fff;border:1px solid var(--line2);display:block}
+.th.sm{width:32px;height:32px;border-radius:6px}
+.th0{background:var(--panel2);border-style:dashed}
+.nmw{display:flex;align-items:center;gap:8px;min-width:0}
+.mt .nmw{display:inline-flex;vertical-align:middle;margin-right:2px}
+.t th.stk{z-index:5}
+.t tr.r:hover td{background:color-mix(in srgb,var(--acc) 6%,transparent)} .t tr.r:hover td.stk{background:color-mix(in srgb,var(--acc) 6%,var(--stick))}
+.t tr.r.open td{background:color-mix(in srgb,var(--acc) 9%,transparent)}
+.t tr.r{cursor:pointer}
+.nm1{font-weight:700;font-size:14.5px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.nm2{font-size:12px;color:var(--faint);font-family:var(--mono)}
+.nm3{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}
+.tag{font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid var(--line2);color:var(--sub);line-height:1.5}
+.tag.bad{color:var(--red);border-color:color-mix(in srgb,var(--red) 50%,transparent)}
+.tag.warn{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 50%,transparent)}
+.hide-sales .g-sales,.hide-stock .g-stock,.hide-age .g-age,.hide-po .g-po,.hide-plan .g-plan,.hide-fc .g-fc{display:none}
+.supnote{font-size:12.5px;color:var(--faint);margin:2px 0 6px;max-width:1100px}
+.supnote b{color:var(--ink);font-weight:600}
+.supnote .sep{margin-left:18px}
+.fchip.sup b.st{font-family:inherit;font-weight:600}
+.fchip.sup.on b.st{color:var(--acc)}
+.fchip.sup .ct{font-size:11.5px;color:var(--faint)}
+.z{color:var(--faint)}
+.neg{color:var(--red)}
+.dt{font-family:var(--mono)} .dt small{display:block;font-size:11.5px;color:var(--faint)}
+.dt.now{color:var(--red);font-weight:700}
+.qty b{font-family:var(--mono);font-size:14.5px} .qty small{display:block;font-size:11.5px;color:var(--faint)}
+.fcc{font-family:var(--mono);line-height:1.25} .fcc small{display:block;font-size:11px;color:var(--faint)}
+.fcc.dim{opacity:.55}
+
+/* 库存跑道 */
+.run{position:relative;width:150px;height:22px;display:block}
+.run .bg{position:absolute;left:0;right:0;top:8px;height:6px;border-radius:3px;background:var(--graybg)}
+.run .tot{position:absolute;left:0;top:8px;height:6px;border-radius:3px;opacity:.38}
+.run .inh{position:absolute;left:0;top:8px;height:6px;border-radius:3px}
+.run .lt{position:absolute;top:3px;width:2px;height:16px;background:var(--ink);opacity:.8;border-radius:1px}
+.run.g .tot,.run.g .inh{background:var(--green)} .run.a .tot,.run.a .inh{background:var(--amber)} .run.r .tot,.run.r .inh{background:var(--red)}
+.runtxt{font-size:11.5px;color:var(--faint);font-family:var(--mono)}
+
+/* 展开明细 */
+tr.d td{background:var(--panel2)!important;padding:0;white-space:normal;text-align:left;cursor:default}
+.det{display:grid;grid-template-columns:minmax(360px,1.3fr) minmax(300px,1fr) minmax(300px,1fr);gap:16px;padding:14px 16px;position:sticky;left:0;width:min(1500px,calc(100vw - 290px))}
+.det h4{font-size:13px;color:var(--faint);letter-spacing:.8px;margin-bottom:6px;font-weight:600}
+.det table{border-collapse:collapse;width:100%;font-size:12.5px}
+.det th,.det td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;position:static;background:none}
+.det th{color:var(--faint);font-weight:600;font-size:11.5px} .det td.l,.det th.l{text-align:left}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:5px 12px;font-size:13px}
+.kv dt{color:var(--faint)} .kv dd{color:var(--ink);font-family:var(--mono)}
+.kv dd.t{font-family:inherit}
+.fml{font-size:13px;line-height:1.7;color:var(--sub)}
+.fml b{font-family:var(--mono);color:var(--ink);font-weight:600}
+.chartbox{position:relative}
+.chartbox svg{width:100%;height:auto;display:block}
+.ctip{position:absolute;pointer-events:none;background:var(--solid2);border:1px solid var(--line2);border-radius:8px;padding:5px 9px;font-size:12px;white-space:nowrap;display:none;z-index:9}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:2px;flex-wrap:wrap}
+.legend i{display:inline-block;width:18px;height:0;border-top:2px solid var(--acc);vertical-align:middle;margin-right:5px}
+.legend i.d{border-top-style:dashed} .legend i.b{height:9px;border:none;background:var(--accbg);border-radius:2px}
+
+/* 月度滚动 */
+.mt{border-collapse:separate;border-spacing:0;font-size:13.5px;width:100%}
+.mt th,.mt td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.mt th{position:sticky;top:0;background:var(--stick);font-size:12.5px;color:var(--sub);z-index:3}
+.mt th.fc,.mt td.fc{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.mt th.fc{background:color-mix(in srgb,var(--acc) 12%,var(--stick))}
+.mt td.l,.mt th.l{text-align:left;position:sticky;left:0;background:var(--stick);z-index:2;min-width:170px}
+.mt tr.p{cursor:pointer;font-weight:600} .mt tr.p:hover td{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.mt tr.a td{font-size:12.5px;color:var(--sub)}
+.mt tr.tot td{border-top:2px solid var(--line2);font-weight:700}
+.mt td small{display:block;font-size:11px;color:var(--faint)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px}
+.card{padding:14px 16px}
+.card h3{font-size:14.5px;margin-bottom:8px}
+.ptable{border-collapse:collapse;width:100%;font-size:13.5px}
+.ptable th,.ptable td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right}
+.ptable th{color:var(--faint);font-size:12px;font-weight:600} .ptable td.l,.ptable th.l{text-align:left}
+ul.tight{padding-left:18px;font-size:13.5px;color:var(--sub);line-height:1.7}
+ul.tight b{color:var(--ink)}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--solid2);border:1px solid var(--line2);border-radius:10px;padding:9px 14px;font-size:13.5px;z-index:80;display:none;max-width:420px}
+
+/* 手填项（二期 B 批） */
+.ro{color:var(--sub)}
+.wedit{cursor:pointer;border-bottom:1px dotted var(--acc)}
+.pen{color:var(--amber);font-size:12px}
+.fcc .mi{width:74px;text-align:right;font-family:var(--mono);font-size:13px;background:var(--solid);border:1px solid var(--line2);border-radius:6px;padding:2px 5px}
+.fcc .mi.set{border-color:var(--acc);background:var(--accbg);font-weight:700}
+.fcc .mi::placeholder{color:var(--faint);opacity:.8}
+.fcc b.man{color:var(--acc)}
+.setp{grid-column:1/-1;border-top:1px dashed var(--line2);padding-top:12px;display:grid;grid-template-columns:minmax(320px,1fr) minmax(420px,1.4fr);gap:16px}
+.setp h4{grid-column:1/-1;margin-bottom:0}
+.setp .fld{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:13px}
+.setp .fld>label{color:var(--faint);min-width:64px}
+.setp input[type=text]{background:var(--solid);border:1px solid var(--line2);border-radius:7px;padding:3px 8px;font-size:13px}
+.setp input.nt{width:min(340px,100%)}
+.setp input.bx{width:90px;text-align:right;font-family:var(--mono)}
+.setp .why{grid-column:1/-1;font-size:12.5px;color:var(--amber)}
+.setp .logt{max-height:240px;overflow:auto}
+.btn.sm{padding:2px 9px;font-size:12.5px}
+.mask{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:90;display:grid;place-items:center;padding:16px}
+.modal{background:var(--solid2);border:1px solid var(--line2);border-radius:14px;padding:18px 20px;width:min(560px,100%);max-height:90vh;overflow:auto}
+.modal h3{font-size:16px;margin-bottom:2px}
+.modal .mbar{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.modal input.wi{width:76px;text-align:right;font-family:var(--mono);background:var(--solid);border:1px solid var(--line2);border-radius:7px;padding:3px 7px}
+.modal input.wi:disabled{opacity:.4}
+.modal .warnline{color:var(--red);font-size:12.5px;min-height:18px;margin-top:6px}
+/* 三期（2026-11-21）：销量去噪小窗 + FBA 在途货件 */
+.modal.wide{width:min(1000px,100%)}
+.modal table.dn{width:100%;border-collapse:collapse;font-size:13px}
+.modal table.dn th{font-weight:600;color:var(--sub);text-align:left;padding:6px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.modal table.dn td{padding:6px;border-bottom:1px dashed var(--line);vertical-align:top}
+.modal .dnin{background:var(--solid);border:1px solid var(--line2);border-radius:7px;padding:3px 7px;font-size:13px;color:inherit}
+.modal .dnin.d{width:140px;font-family:var(--mono)}
+.modal .dnin.q{width:96px;text-align:right;font-family:var(--mono)}
+.modal .dnin.nm{width:160px}
+.modal .dnin.bad{border-color:var(--red)}
+.modal .dnref{font-size:11.5px;color:var(--faint);margin-top:4px;line-height:1.55}
+.modal .ibtn{width:26px;height:26px;border-radius:7px;border:1px solid var(--line2);background:var(--solid);color:inherit;cursor:pointer;font-size:15px;line-height:1;padding:0}
+.modal .ibtn:disabled{opacity:.35;cursor:default}
+.modal .pv{margin-top:10px;font-size:13px;line-height:1.7}
+.dnmark{display:inline-block;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:5px;border:1px solid var(--acc);color:var(--acc);margin-left:4px;vertical-align:1px;font-weight:600}
+.dnadd{border:1px dashed var(--line2);background:transparent;color:var(--faint);border-radius:6px;font-size:12px;padding:0 7px;cursor:pointer}
+.dnadd:hover{color:var(--acc);border-color:var(--acc)}
+.shipeta{display:block;font-size:11px;color:var(--acc);cursor:pointer;white-space:nowrap;margin-top:1px}
+.shipeta:hover{text-decoration:underline}
+.shipeta.late{color:var(--red)}
+table.shipt{border-collapse:collapse;width:100%;font-size:12.5px}
+table.shipt th{font-weight:600;color:var(--sub);padding:5px 8px;border-bottom:1px solid var(--line2);white-space:nowrap;text-align:right}
+table.shipt td{padding:5px 8px;border-bottom:1px dashed var(--line);white-space:nowrap;text-align:right;vertical-align:top}
+table.shipt .l{text-align:left}
+table.shipt .tag{margin-left:4px}
+@media (max-width:1000px){.side{display:none}.det{grid-template-columns:1fr;width:auto;position:static}.two{grid-template-columns:1fr}.main{padding:14px}}
+/* 嵌在看板主区里（线上页带 ?embed=1，由 board.html 的 iframe 打开）：标题、深浅色按钮、「回竞品情报台」都由看板外壳提供，这里藏掉 */
+html.embed #backLink, html.embed #themeBtn, html.embed .ph>div:first-child{display:none}
+  /* ===== 问号提示 qtip（2026-11-16）—— 四个自包含页面（board / negrev / replenish / roles）各一份、一字不差，改一处改四处 =====
+     说明性文字收进标题 / 标签旁的「?」，悬停、键盘聚焦或点一下才弹出；脚本见 qtip()。 */
+  .qtip{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+    width:16px;height:16px;margin-left:6px;border-radius:50%;border:1px solid var(--line2);background:transparent;
+    color:var(--faint);font-size:11px;font-weight:700;font-style:normal;line-height:1;letter-spacing:0;text-transform:none;
+    vertical-align:middle;position:relative;top:-1px;cursor:help;user-select:none;-webkit-user-select:none}
+  .qtip:hover,.qtip.on,.qtip:focus-visible{color:var(--acc);border-color:var(--acc);background:var(--accbg);outline:none}
+  .qtip[hidden]{display:none}
+  .qtipPop{position:fixed;z-index:2147483000;display:none;box-sizing:border-box;max-width:min(380px,calc(100vw - 16px));
+    padding:9px 12px;border-radius:10px;background:var(--solid2);color:var(--ink);border:1px solid var(--line2);
+    box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;font-weight:400;font-style:normal;line-height:1.65;letter-spacing:.1px;
+    text-align:left;text-transform:none;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
+  html[data-theme="light"] .qtipPop{box-shadow:0 8px 24px rgba(0,0,0,.14)}
+</style>
+<link rel="stylesheet" href="/icons.css"><link rel="stylesheet" href="/ui-type.css"><link rel="stylesheet" href="/ui-shell.css"><link rel="stylesheet" href="/ui-system.css"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/wayfind-shell.css"></head>
+<body>
+<div class="proto">
+  <span class="tag">初稿</span>
+  <span>领星取数 <b id="pull">…</b> · 销量截至 <b id="dend">…</b> · 数据是<b>快照，不会实时更新</b> · <span id="modeNote">读取中…</span></span>
+  <span class="grow"></span>
+  <a id="backLink" href="/">← 回竞品情报台</a>
+  <button class="tbtn" id="themeBtn">浅色 / 深色</button>
+</div>
+<div class="app">
+    <div class="mainwrap"><div class="main">
+    <header class="ph">
+      <div>
+        <h1>销量与补货 · <span id="bl">…</span><span class="qtip" tabindex="0" role="button" aria-label="说明" data-tip="运营手工那份《库存补货计算模板》搬进来：近 7 / 14 / 30 / 60 / 90 天销量 → 加权日均 → 库存（含库龄）能撑多久 → 该补多少、最晚哪天下单，再加上未来 6 个月的销量预估。&#10;默认只看 FBA，海外仓 / 本地仓可以勾上算进去。">?</span></h1>
+      </div>
+      <div class="chips" id="topchips"></div>
+    </header>
+    <div class="ptabs" id="ptabs"></div>
+    <div class="vtabs" id="vtabs"></div>
+    <div id="view"><div class="panel empty">读取中…</div></div>
+  </div></div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="modal"></div>
+
+<script>
+/* ===== 问号提示 qtip（2026-11-16，主管：说明文字别堆在页面上，收进旁边的「?」）=====
+   🔴 四个自包含页面（board / negrev / replenish / roles）各有一份【一字不差】的这段脚本和 .qtip 样式，改一处要改四处。
+   用法：拼 HTML 时在标题 / 标签 / 表头文字后面接 `${qtip('说明')}`；文字为空返回空串（不出「?」）。
+   · 只认纯文本，换行写 \n（浮层按 pre-line 原样断行）；不认 HTML —— 进属性前这里自己编码。
+   · 🔴 只收【解释】：口径、来源、算法、注意事项、为什么。正在发生的状态（读取中 / 读失败 + 重试 / 空状态 /
+     「没读到 ≠ 没变化」）、会花钱或不可撤销的警告、当前数据本身的缺口提示，必须留在页面上，不许塞进问号。
+   · 全页只有一个浮层（.qtipPop，挂在 body 下、position:fixed），事件都在 document 上委托 ——
+     后渲染出来的「?」不用另外绑，innerHTML 整块重绘也不会丢。
+   · 点「?」在捕获阶段就拦下（stopPropagation + preventDefault）：它常长在可点的东西里（标签、表头、<summary>、
+     会折叠的标题），点问号不许顺手触发外面那层的动作，也不许被「点外面就关」的下拉当成点了外面。
+   · 悬停只是看一眼；点一下（手机上就是点）会钉住，再点一次、点别处或按 Esc 收起；页面一滚动就收（位置会错）。
+   · 浮层不加 CSS 过渡：初始 display:none 的元素同帧改位置时过渡会冻结位置（memory board-frontend-three-traps）。 */
+const qtip=(function(){
+  const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pop=null,cur=null,pinned=false;
+  function box(){
+    if(!pop){pop=document.createElement('div');pop.className='qtipPop';pop.id='qtipPop';pop.setAttribute('role','tooltip');document.body.appendChild(pop);}
+    return pop;
+  }
+  function show(el,pin){
+    const t=el.getAttribute('data-tip')||'';
+    if(!t||el.hidden)return;
+    const p=box();
+    if(cur&&cur!==el){cur.classList.remove('on');cur.removeAttribute('aria-describedby');}
+    cur=el;pinned=!!pin;el.classList.add('on');el.setAttribute('aria-describedby','qtipPop');
+    p.textContent=t;p.style.display='block';p.style.left='0px';p.style.top='0px';
+    const r=el.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,m=8;
+    const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+    let x=r.left+r.width/2-w/2;x=Math.max(m,Math.min(x,vw-w-m));
+    let y=r.top-h-8;if(y<m)y=r.bottom+8;if(y+h>vh-m)y=Math.max(m,vh-h-m);
+    p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';
+  }
+  function hide(){
+    if(pop)pop.style.display='none';
+    if(cur){cur.classList.remove('on');cur.removeAttribute('aria-describedby');}
+    cur=null;pinned=false;
+  }
+  const qOf=e=>(e.target&&e.target.closest)?e.target.closest('.qtip'):null;
+  document.addEventListener('mouseover',e=>{const q=qOf(e);if(q){if(q!==cur)show(q,false);return;}if(cur&&!pinned)hide();},true);
+  document.documentElement.addEventListener('mouseleave',()=>{if(cur&&!pinned)hide();});
+  document.addEventListener('focusin',e=>{const q=qOf(e);if(q&&q!==cur)show(q,false);});
+  document.addEventListener('focusout',e=>{const q=qOf(e);if(q&&q===cur&&!pinned)hide();});
+  document.addEventListener('click',e=>{
+    const q=qOf(e);
+    if(q){e.stopPropagation();e.preventDefault();if(q===cur&&pinned)hide();else show(q,true);return;}
+    if(cur&&pinned)hide();
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&cur){hide();e.stopPropagation();return;}   // 只收问号、不往下传：修图窗口这类弹窗也听 Esc，别被一起关掉
+    const q=qOf(e);
+    if(q&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();if(q===cur&&pinned)hide();else show(q,true);}
+  },true);
+  window.addEventListener('scroll',()=>{if(cur)hide();},true);
+  window.addEventListener('resize',()=>{if(cur)hide();});
+  return t=>{const s=(t==null?'':String(t)).trim();
+    return s?`<span class="qtip" tabindex="0" role="button" aria-label="说明" data-tip="${E(s)}">?</span>`:'';};
+})();
+</script>
+<script>
+/*[MODEL]*/
+/* 补货公式的页面版（纯函数，不碰页面）。与 replenish_model.py 的 daily_avg / demand_curve / plan 逐行对应，
+   test_plan_parity.py 把这一段原样抠出来在 node 里跑，和 Python 用同一批数据对答案 —— 改这里必须同步改 Python，反之亦然。 */
+function makeModel(M){
+  const FCM = M.fc_months, TD = M.transport_days, WIN = M.windows || [7,14,30];
+  const TODAY = new Date(M.today+"T00:00:00");
+  const ymSeq = [];
+  const monthDays = ym => new Date(+ym.slice(0,4), +ym.slice(5), 0).getDate();
+  /* 第 t 天（t=0 是快照当天）落在哪个月 */
+  function ymAt(t){
+    while (ymSeq.length <= t){
+      const d = new Date(TODAY); d.setDate(d.getDate()+ymSeq.length);
+      ymSeq.push(d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"));
+    }
+    return ymSeq[t];
+  }
+  /* 加权日均 K = Σ wᵢ·(vᵢ÷dᵢ) ÷ Σ wᵢ；vals / ws 与窗口同序；只算「有数据且权重 > 0」的窗口；一个都用不上 → 0 */
+  function dailyAvg(vals, ws){
+    let num = 0, den = 0;
+    WIN.forEach((d,i)=>{ const x = vals[i], w = ws[i] || 0; if (x == null || !(w > 0)) return; num += w * (x / d); den += w; });
+    return den > 0 ? num / den : 0;
+  }
+  /* 第 t 天的日需求：本月余下天用近期日均，预测月用「月预估 ÷ 当月天数」，预测期之后沿用最后一个月 */
+  function demandCurve(k, monthly, horizon){
+    const out = [];
+    for (let t = 0; t < horizon; t++){
+      const ym = ymAt(t);
+      if (ym === M.cur_ym) out.push(k);
+      else { const i = FCM.indexOf(ym); out.push(i >= 0 ? monthly[i] / monthDays(ym) : monthly[monthly.length-1] / monthDays(FCM[FCM.length-1])); }
+    }
+    return out;
+  }
+  /* 建议补货量与最晚下单日。q = FBA 在库 + 在途；extra = 采购在途（+ 勾上的海外仓 / 本地仓） */
+  function planCalc(q, extra, k, monthly, lead, trans, box){
+    const need = lead + trans + M.safety + M.cover;
+    const curve = demandCurve(k, monthly, Math.max(need, 400));
+    let needTotal = 0; for (let i = 0; i < need; i++) needTotal += curve[i];
+    const gap = Math.max(0, needTotal - q - extra);
+    let boxes = null, qty;
+    if (box && box > 0){ boxes = gap > 0 ? Math.ceil(gap / box) : 0; qty = boxes * box; }
+    else qty = gap > 0 ? Math.ceil(gap) : 0;
+    const supply = q + extra; let cum = 0, dry = null;
+    for (let t = 0; t < curve.length; t++){ cum += curve[t]; if (cum >= supply){ dry = t; break; } }
+    return {need_total: Math.round(needTotal), qty, boxes, dry_in: dry, order_in: dry == null ? null : dry - (lead + trans) - M.safety};
+  }
+  /* 新品平推：有销量的月数不足 6 个月的 ASIN，月预估 = 日均 × 30.4 */
+  function flatForecast(k){ const v = k * 30.4, a = FCM.map(()=>v); return {low:a.slice(), base:a.slice(), high:a.slice()}; }
+  /* 生效的月预估：人工填了的月份，低 / 基准 / 高三档一律用人工值；没填的用 AI */
+  function effForecast(ai, man){
+    const out = {low:[], base:[], high:[]};
+    FCM.forEach((ym,i)=>{ const m = man ? man[ym] : undefined; for (const sc of ["low","base","high"]) out[sc].push(m != null ? m : ai[sc][i]); });
+    return out;
+  }
+  /* 日期 → 天号（UTC 零点起算，不受夏令时 / 时区影响）；天号 → 「YYYY-MM」 */
+  const dayNo = s => Date.UTC(+s.slice(0,4), +s.slice(5,7)-1, +s.slice(8,10)) / 864e5;
+  const ymOfDay = n => { const d = new Date(n*864e5); return d.getUTCFullYear()+"-"+String(d.getUTCMonth()+1).padStart(2,"0"); };
+  /* 销量去噪（孟可 2026-10-26；领星「日销量指定日期去噪 · 固定值去噪」同款）：规则覆盖的日子，日销量按固定值算。
+     与 replenish_model.apply_denoise 逐行对应。daily = {s 起始日, v 逐日件数（null = 那天没有逐日数）}；rules = [{start, end, qty}]；
+     wins = {"7": 件数, …}（累计窗口，都截止 data_end）；months / last3 = 最近 3 个完整月及月销量（同序）。
+     每一天只换一次（几条规则重叠用排在前面的那条）；超出逐日数据范围的日子不动；null 的日子不动、记进 unknown；换完 < 0 的按 0。 */
+  function denoise(daily, rules, wins, months, last3){
+    const s0 = dayNo(daily.s), vals = daily.v, e = dayNo(M.data_end);
+    const w2 = {}; Object.keys(wins).forEach(k => { w2[k] = wins[k] == null ? null : +wins[k]; });
+    const m2 = last3.map(Number), used = new Set(), info = {days:0, unknown:0, actual:0, repl:0};
+    for (const rule of rules){
+      const a = Math.max(dayNo(rule.start), s0), b = Math.min(dayNo(rule.end), e, s0 + vals.length - 1), q = +rule.qty;
+      for (let o = a; o <= b; o++){
+        if (used.has(o)) continue;
+        used.add(o);
+        const x = vals[o - s0];
+        if (x == null){ info.unknown++; continue; }
+        info.days++; info.actual += x; info.repl += q;
+        const delta = q - x;
+        Object.keys(w2).forEach(k => { if (w2[k] != null && o >= e - (+k - 1)) w2[k] += delta; });
+        const ym = ymOfDay(o);
+        months.forEach((m,j) => { if (m === ym) m2[j] += delta; });
+      }
+    }
+    Object.keys(w2).forEach(k => { if (w2[k] != null) w2[k] = Math.max(0, w2[k]); });
+    return {wins: w2, last3: m2.map(v => Math.max(0, v)), info};
+  }
+  /* AI 月预估：按依据（行里的 fc_basis：最近 3 个完整月 + 方法 + 季节系数）算 —— 与 replenish_model.forecast_from_basis 逐行对应。
+     只在这一行去噪后才用（last3 换成去噪后的）；没去噪的行一律用快照里算好的 fc。 */
+  function aiForecast(basis, last3, k){
+    if (basis.mode === "new"){ const v = k * 30.4, a = FCM.map(()=>v); return {low:a.slice(), base:a.slice(), high:a.slice()}; }
+    const W3 = M.month_weights || [0.5,0.3,0.2];
+    const flat = W3[0]*last3[0] + W3[1]*last3[1] + W3[2]*last3[2];
+    if (basis.mode === "seas"){ const s = basis.f.map(f => flat*f); return {low:s.map(x=>Math.min(flat,x)), base:s.map(x=>(flat+x)/2), high:s.map(x=>Math.max(flat,x))}; }
+    const lo = Math.min(...last3), hi = Math.max(...last3);
+    return {low:FCM.map(()=>lo), base:FCM.map(()=>flat), high:FCM.map(()=>hi)};
+  }
+  return {monthDays, dailyAvg, demandCurve, planCalc, flatForecast, effForecast, dayNo, denoise, aiForecast};
+}
+/*[/MODEL]*/
+
+/* 整页逻辑包在 boot(DATA) 里：原型版把数据直接塞进来，线上版先 fetch 再调它（见文件末尾的 START 段）。 */
+function boot(DATA){
+"use strict";
+const M = DATA.meta, ROWS = DATA.rows, TD = M.transport_days;
+const FCM = M.fc_months;
+const MODEL = makeModel(M);
+const ZERO_FC = {low:FCM.map(()=>0), base:FCM.map(()=>0), high:FCM.map(()=>0)};   // 「没有 AI 预估」的行拿它当底：没填的月份 = 0
+/* ── 手填项（二期 B 批）：线上页由 ONLINE_START 递来 api（get / post）+ me（我是谁、能改哪些 ASIN）+ inputs（别人填过的）。
+   没有 api = 原型页：手填项只在本页内存里变（级别 / 运输方式），权重 / 人工预估 / 箱规 / 备注 / 确认都不开放。 */
+const API = DATA.api || null, ME = DATA.me || null;
+const LIVE = !!(API && ME);
+let INPUTS = DATA.inputs || {settings:{}, manual:{}};
+let EDITABLE = new Set(ME ? ME.editable : []);
+const LOGS = {};                  // asin → 改动记录（展开明细时才去取）
+/* 🔴 填数不被打断（2026-11-13，郭超慧填人工预估时撞到：改动记录里存进过 3、35、5 这种半截数，她又自己改回来）。
+   原来的写法：① 上一格保存完立刻整页重画 —— 这时她正在下一格打字，输入框被换掉，打到一半的数被提交、或者重画后光标把内容全选、
+   下一个键把它盖掉；② 上一格还在保存时又改一格，直接提示「稍等」并把刚填的数扔掉。
+   现在：保存一律排队（SAVE_Q，一个接一个发，不丢）；保存完要重画时，如果光标还在某个输入框里，就等光标离开所有输入框再画（RENDER_PENDING）；
+   展开明细时取改动记录回来的重画也一样。重画后光标放回原来那格的末尾，不再全选。 */
+let SAVE_Q = Promise.resolve();
+const enqueue = fn => (SAVE_Q = SAVE_Q.then(fn, fn));
+let RENDER_PENDING = false, PTR_DOWN = false;
+const typing = () => { const a = document.activeElement; return !!(a && a.tagName === "INPUT" && a.closest && a.closest("#view") && a.id !== "qin"); };
+function renderSafe(){ if (typing()) { RENDER_PENDING = true; return; } render(); }
+function flushRender(){ if (RENDER_PENDING && !typing() && !PTR_DOWN) render(); }
+if (!window.__rpTypingGuard){      // boot() 若被再调一次（「重新读取」），不叠第二套监听
+  window.__rpTypingGuard = true;
+  /* 光标离开输入框 → 补画。鼠标按下到松开之间不画：先画会把要点的按钮换掉，点击就丢了；松开后（点击处理完）再画 */
+  document.addEventListener("focusout", () => setTimeout(() => window.__rpFlush && window.__rpFlush(), 0), true);
+  document.addEventListener("pointerdown", () => { window.__rpPtr && window.__rpPtr(true); }, true);
+  document.addEventListener("pointerup", () => { window.__rpPtr && window.__rpPtr(false); setTimeout(() => window.__rpFlush && window.__rpFlush(), 0); }, true);
+}
+window.__rpFlush = flushRender;
+window.__rpPtr = v => { PTR_DOWN = v; };
+const PERSON_ALL = "全部";
+/* 按料号的行（不挂 ASIN 的货，2026-11-13；数据见 sku_stock.py）：和 ASIN 行同一套键，多一个 by_sku=true，r.asin 装的是料号（手填项的键）。
+   🔴 它们的「库存」几个字段（fcl / inb / unsell）装的是【海外仓】的货，不是 FBA —— 所以公式一个字不用改，页面只在显示的地方换说法（见 whName）。
+   🔴 销量 = VC 发货销量（郭超慧的货主要走 VC，2026-11-13），窗口截到 VC 报表最新一天（r.sales_end，比今天晚约 6 天）；
+      这一轮没拉到 VC 时 v7~v90 是 null（显示「—」= 不知道，不是 0）。AI 预估是「VC 日均平推」，把握低，运营可以填人工预估覆盖。
+   🔴 供给：海外仓可用 + 海外仓在途 + 工厂库存（= 本地仓「深圳市极皓智能科技有限公司」）+ 采购待到货，都一直算，不受药丸控制（见 planOf）。
+   meta.sku_err = 取数时说不清的那句话（比如没拉到领星仓库明细），非空就在表上面亮出来。老数据没有这个键 = 没事。 */
+const SKU_ERR = M.sku_err || "";
+const hasSku = () => ROWS.some(r => r.by_sku);
+const SKU_VC_END = (ROWS.find(r => r.by_sku && r.sales_end) || {}).sales_end || "";
+/* sup = 供给口径药丸：海外仓 / 本地仓，默认都不勾 = 只看 FBA（+ 已下单未到的采购）。不记忆：每次打开页面都回到默认，
+   免得有人忘了开着、按海外仓口径下了单。 */
+const state = {view:"order", person:PERSON_ALL, scenario:"base", status:null, flag:null, q:"", sort:"level", groups:{sales:true,stock:true,age:true,po:true,plan:true,fc:true},
+  sup:{o:false,l:false}, open:new Set(), mOpen:new Set(), log:[], showStage:true, showLegacy:false};
+const SCN = {low:"偏低", base:"基准", high:"偏高"};
+const TODAY = new Date(M.today+"T00:00:00");
+
+/* ───────── 小工具 ───────── */
+const $ = (s,el)=> (el||document).querySelector(s);
+const esc = s => String(s==null?"":s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const n0 = x => x==null||isNaN(x) ? "—" : Math.round(x).toLocaleString("en-US");
+const n1 = x => x==null||isNaN(x) ? "—" : (Math.round(x*10)/10).toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1});
+const addDays = (n)=>{ const d=new Date(TODAY); d.setDate(d.getDate()+n); return d; };
+const md = d => String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const ymLabel = ym => (+ym.slice(5))+"月";
+const ymLong = ym => ym.slice(0,4)+"-"+ym.slice(5);
+const ICON = {copy:'<svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>'};
+const pct = x => Math.round(x*100)+"%";
+/* 销量窗口与权重：meta.windows / meta.weights 同序（默认 7/14/30/60/90 ↔ 50/30/20/0/0）；老数据只有前三个 */
+const WIN = M.windows || [7,14,30], WTS = M.weights || [0.5,0.3,0.2];
+const AGEL = M.age_labels || ["0–30 天","31–60 天","61–90 天","91–180 天","180 天以上"];
+const LV = {"S":0,"A":1,"B":2,"清仓":3};
+const MW = M.month_weights || [0.5,0.3,0.2];      // AI 月预估的「近 3 个月加权月均」用的月份权重 —— 与上面的窗口权重是两套
+/* 参与日均加权的窗口：有数据、权重 > 0；权重不要求合计 100，按比例折算（与 replenish_model.daily_avg 同一口径） */
+/* 这一行用的窗口权重：改过就用它自己的（没填的窗口按 0 算——页面总是整套 5 个一起存），没改过用全局默认 */
+const wVec = r => r._w ? WIN.map((d,i)=> r._w[i]==null ? 0 : r._w[i]) : WTS;
+const winVals = r => { const vs = {7:r.v7,14:r.v14,30:r.v30,60:r.v60,90:r.v90}; return WIN.map(d=>vs[d]); };
+/* 算日均用的窗口销量：这一行去噪生效了就用去噪后的（r.dn.wins），否则就是表里那几列原值。表里「近 N 天」几列永远显示原值（那是事实） */
+const winEff = r => (r.dnOn && r.dn && r.dn.wins) ? r.dn.wins : winVals(r);
+function kTerms(r){ const vs = winEff(r), ws = wVec(r); return WIN.map((d,i)=>({d, w:ws[i]||0, v:vs[i]})).filter(t=>t.v!=null && t.w>0); }
+function kText(r){
+  const ts = kTerms(r), sw = ts.reduce((a,t)=>a+t.w,0);
+  if (!ts.length) return "—";
+  return n1(r.k)+" 件/天 = "+ts.map(t=>`${pct(t.w/sw)}×(近${t.d}天 ${n0(t.v)}÷${t.d})`).join(" + ")+(r._w?"（这一行的权重被改过）":"")
+    + (r.dnOn ? `（已去噪：窗口销量是去噪后的；去噪前日均 ${n1(r.kRaw)}）` : "");
+}
+/* ───────── 销量去噪 / FBA 在途货件（三期 2026-11-21，孟可 10-26 需求）───────── */
+const dnRulesOf = r => { const s = INPUTS.settings[r.asin]; return (s && Array.isArray(s.denoise)) ? s.denoise : []; };
+const dnRuleText = x => `${x.start} ~ ${x.end} 按 ${x.qty} 件/天${x.name ? "（"+x.name+"）" : ""}`;
+const mdS = s => s ? s.slice(5) : "—";
+/* 这一行能不能去噪：按料号的行（VC 销量）不做；没有 AI 预估的行（新品没卖过 / 备货中 / 废弃店）去噪也没东西可改 */
+function dnWhyNot(r){
+  if (r.by_sku) return "按料号的行销量来自 VC，暂不支持去噪";
+  if (r.legacy) return "废弃店遗留的行不出补货建议";
+  if (!r.fc) return "这一行没有 AI 预估（没有销量历史），去噪用不上 —— 直接在「未来 6 个月」里填人工预估";
+  return "";
+}
+function wtText(){ const sw = WTS.reduce((a,w)=>a+(w||0),0)||1; return WIN.map((d,i)=>`近${d}天 ${pct((WTS[i]||0)/sw)}`).join(" · "); }
+function toast(t){ const el=$("#toast"); el.textContent=t; el.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>el.style.display="none",3200); }
+
+/* ───────── 产品缩略图 ─────────
+   两个来源，优先「本应用主图库」（线上接口按 ASIN 给的签名直链，DATA.images），没有就用数据行自带的领星缩略图（r.img_src，亚马逊主图）。
+   任何一个加载失败：先退到另一个来源，再不行就显示一块虚线占位 —— 不留破图图标。图只是帮人认产品，不影响任何数字。 */
+const IMGS = DATA.images || {};
+function thumb(r, sz){
+  const u = IMGS[r.asin] || r.img_src || "";
+  const cls = "th" + (sz ? " "+sz : "");
+  if (!u) return `<span class="${cls} th0" title="没有产品图"></span>`;
+  const fb = r.img_src && r.img_src!==u ? ` data-fb="${esc(r.img_src)}"` : "";
+  return `<img class="${cls}" src="${esc(u)}"${fb} alt="" loading="lazy" referrerpolicy="no-referrer">`;
+}
+/* error 事件不冒泡，用捕获阶段在 document 上接一次（图是 innerHTML 拼出来的，没法逐个绑） */
+if (!window.__thumbErr){      // boot() 若被再调一次（「重新读取」），不许叠第二个监听 —— 两个监听会让「先退到另一个来源」直接跳成占位
+  window.__thumbErr = true;
+  document.addEventListener("error", e=>{
+    const t = e.target;
+    if (!t || t.tagName!=="IMG" || !t.classList.contains("th")) return;
+    const fb = t.getAttribute("data-fb");
+    if (fb && !t.dataset.tried){ t.dataset.tried = "1"; t.src = fb; return; }
+    const s = document.createElement("span"); s.className = t.className + " th0"; s.title = "产品图没加载出来"; t.replaceWith(s);
+  }, true);
+}
+
+/* ───────── 计算（只做展示用的切换；公式本体在 replenish_model.py，这里读预先算好的结果）───────── */
+/* 供给口径 → plans 的键："0" 都不勾 / "o" 海外仓 / "l" 本地仓 / "ol" 都勾。该行没有某个仓的货时，勾它等于没勾，所以只折算「有货的仓」
+   （模型只给「有货的仓」的组合算了 plans，见 replenish_model.py）。 */
+function supKey(r){ if (r.by_sku) return "sku"; return ((state.sup.o && r.oversea>0) ? "o" : "") + ((state.sup.l && r.local>0) ? "l" : "") || "0"; }
+function supText(){ return "FBA 在库 + FBA 在途 + 已下单未到的采购" + (state.sup.o?" + 海外仓":"") + (state.sup.l?" + 本地仓":""); }
+/* 按料号的行的供给口径：主仓是海外仓（见 boot 开头），海外仓的货一直算，本地仓照药丸 */
+const supTextOf = r => r.by_sku ? "海外仓可用 + 海外仓在途 + 工厂库存（本地仓）+ 已下单未到的采购" : supText();
+/* 这一行算进供给的「额外」那部分（FBA / 海外仓主仓以外的）：ASIN 行 = 采购 + 勾上的海外仓 / 本地仓；按料号的行 = 采购 + 工厂库存（本地仓，一直算） */
+const extraOf = r => r.po_norm + (r.by_sku ? r.local : (state.sup.o && r.oversea>0 ? r.oversea : 0) + (state.sup.l && r.local>0 ? r.local : 0));
+function planOf(r){
+  if (r._ov){
+    /* 这一行有手填的东西（改过权重 / 填了人工预估 / 覆盖了箱规）：预算好的结果作废，用页面里的公式当场算（makeModel，与 Python 逐行对过）。
+       结果按「场景 | 运输 | 供给口径」缓存，改动后 applyOverrides 会清掉。
+       没有 AI 预估的行（新品没卖过 / 备货中）快照里本来就没有预算好的 plans，只能走这条路：没填人工预估（fcEff 是空的）就算不出来。 */
+    if (!r.fcEff) return null;
+    const key = state.scenario+"|"+r.transport+"|"+supKey(r);
+    if (!(key in r._pc)){
+      const q = nHand(r) + r.inb, extra = extraOf(r);
+      r._pc[key] = MODEL.planCalc(q, extra, r.kx, r.fcEff[state.scenario], r.lead, TD[r.transport], r.box);
+    }
+    return r._pc[key];
+  }
+  const P = r.plans; if (!P) return null;
+  /* 发布顺序是「先发页面、后灌新数据」，中间这一段新页面读到的还是二期前的老格式 plans[场景][运输]（没有供给口径这一层）——照老格式读，药丸暂时不起作用，不报错 */
+  const byMode = P[supKey(r)] || P["0"] || (P[state.scenario] ? P : null);
+  return byMode && byMode[state.scenario] ? byMode[state.scenario][r.transport] : null;
+}
+/* 把别人 / 自己填过的手填项套到一行上。快照里的原值第一次动之前存进 r._b，之后每次都从原值出发重算，所以「恢复默认」= 删掉手填项再套一遍。
+   套完的字段（level / transport / box / k / r_days / t_days / fcEff / flags）就是页面其余部分读的那些，其余代码不用知道手填项的存在。 */
+function applyOverrides(r){
+  if (!r._b) r._b = {level:r.level, transport:r.transport, box:r.box, k:r.k, r_days:r.r_days, t_days:r.t_days, oct_est:r.oct_est, flags:r.flags.slice()};
+  const b = r._b, s = INPUTS.settings[r.asin] || null, man = INPUTS.manual[r.asin] || null;
+  r.level = (s && s.level) || b.level;
+  r.transport = (s && s.transport) || b.transport;
+  r.box = (s && s.boxOverride) || b.box;
+  r.flags = b.flags.filter(f => !(f==="箱规缺" && r.box>0) && !(f==="级别待确认" && s && s.level));
+  /* 窗口权重：5 个都空 = 用默认；只要有一个填了就是「整套自定义」，没填的窗口按 0 算 */
+  const wk = s ? WIN.map(d => s.weights ? s.weights["w"+d] : null) : null;
+  r._w = wk && wk.some(x => x!=null) ? wk : null;
+  /* 销量去噪（三期 2026-11-21）：规则在 s.denoise。要这一行有逐日销量（r.daily）和 AI 预估依据（r.fc_basis）才算得出来：
+     去噪后的窗口销量 → 日均；去噪后的最近 3 个完整月 → AI 月预估（同一套方法当场重算）。按料号的行（销量是 VC）不做。
+     r.dn = {rules, wins（去噪后的窗口销量，与 WIN 同序）, last3, info} 或 {rules, noData:true}（有规则但这份数据里没有逐日数）；
+     r.dnOn = 真的换掉了至少一天（规则都落在逐日数据范围外 / 还没到的日子 = 不生效） */
+  r.dn = null; r.dnOn = false;
+  const dnRules = (s && Array.isArray(s.denoise) && s.denoise.length && !r.by_sku) ? s.denoise : null;
+  if (dnRules){
+    if (r.daily && r.fc_basis){
+      const raw = winVals(r), wobj = {};
+      WIN.forEach((d,i) => { wobj[d] = raw[i]; });
+      const res = MODEL.denoise(r.daily, dnRules, wobj, r.fc_basis.months, r.fc_basis.last3);
+      r.dn = {rules: dnRules, wins: WIN.map(d => res.wins[d]), last3: res.last3, info: res.info};
+      r.dnOn = res.info.days > 0;
+    } else r.dn = {rules: dnRules, noData: true};
+  }
+  const q = nHand(r) + r.inb;
+  /* kx = 没四舍五入的日均，公式用它（快照里的 k 只留两位小数，日均极小的行会因此差出好几天）；k / r_days / t_days 是显示用的。
+     kRaw = 去噪前的日均（同一套权重），只用来给人对照 */
+  r.kRaw = MODEL.dailyAvg(winVals(r), wVec(r));
+  r.kx = MODEL.dailyAvg(winEff(r), wVec(r));
+  if (r._w || r.dnOn){
+    const k = r.kx;
+    r.k = Math.round(k*100)/100;
+    r.r_days = k>0 ? Math.round(nHand(r)/k*10)/10 : null;
+    r.t_days = k>0 ? Math.round(q/k*10)/10 : null;
+    /* 本月预计全月 = 已售 + 日均 × 本月余下天数（与 replenish_model 的 oct_est 同一口径），日均变了它跟着变 */
+    if (b.oct_est != null) r.oct_est = Math.round(r.oct_sold + k * (MODEL.monthDays(M.cur_ym) - M.cur_day));
+  } else { r.k = b.k; r.r_days = b.r_days; r.t_days = b.t_days; r.oct_est = b.oct_est; }
+  /* 月预估：AI 的（新品平推跟着日均走；去噪了就按去噪后的最近 3 个月重算）+ 人工覆盖 */
+  r.man = man && Object.keys(man).length ? man : null;
+  if (r.fc){
+    r.fcAi = r.dnOn ? MODEL.aiForecast(r.fc_basis, r.dn.last3, r.kx)
+      : (r._w && (r.method==="新品平推" || r.method==="VC 日均平推")) ? MODEL.flatForecast(r.kx) : r.fc;
+    r.fcEff = MODEL.effForecast(r.fcAi, r.man);
+  } else {
+    /* 没有 AI 预估：新品没卖过（AI 要有销量才能预估）/ 备货中。这种行恰恰最需要运营自己填 —— 填了就按人工的算，没填的月份按 0；
+       一个月都没填（r.man 是空）就保持「没有预估」，状态仍是「有库存无销量」/「在途·未开售」/「备货中」。 */
+    r.fcAi = null;
+    r.fcEff = (!r.legacy && r.man) ? MODEL.effForecast(ZERO_FC, r.man) : null;
+  }
+  r._ov = !!(r._w || r.man || (s && s.boxOverride) || r.by_sku || r.dnOn);      // 按料号的行没有预算好的 plans，一律当场算；去噪生效的行同样当场算
+  r._pc = {};
+}
+function leadTotal(r){ return r.lead + TD[r.transport]; }
+const nHand = r => r.fcl + r.res;
+/* 运营自己填了人工预估（至少一个月）。没有销量历史的行（AI 没法预估）靠它才算得出建议补货量 / 最晚下单日 */
+const hasMan = r => !!r.man;
+/* 在库的货按预估曲线能撑几天（只给没有日均销量的行用：它们的 r_days 是空的，拿不到「在库撑不撑得到新货」） */
+function handDays(r){
+  if (!r.fcEff) return null;
+  const c = MODEL.demandCurve(r.kx, r.fcEff[state.scenario], 400), h = nHand(r);
+  if (h <= 0) return 0;
+  let cum = 0; for (let t = 0; t < c.length; t++){ cum += c[t]; if (cum >= h) return t; }
+  return Infinity;
+}
+function status(r){
+  if (r.legacy) return "废弃店遗留";
+  if (r.staging && !hasMan(r)) return "备货中";
+  if (r.level === "清仓") return "清仓不补";
+  if (r.by_sku && !r.fc && !hasMan(r)) return "待填预估";       // 按料号的行没有 AI 预估（VC 没拉到 / 还没开卖、销量 0）又没人填：明说在等人填，不说「有库存无销量」
+  if (r.fcl === 0 && r.v30 > 0) return "断货中";
+  /* 没销量的行：没人填预估 → 只报「有库存无销量 / 在途·未开售」，算不出补货；填了人工预估 → 往下走，正常出建议补货量和最晚下单日 */
+  if (!hasMan(r)){
+    if (r.k === 0 && nHand(r) > 0) return "有库存无销量";
+    if (r.k === 0 && nHand(r) === 0 && r.inb > 0) return "在途·未开售";
+  }
+  const p = planOf(r); if (!p) return "—";
+  /* 状态词沿用 Excel 的四个，但「紧急」改按最晚下单日判：要补、且最晚下单日在 7 天内（含已晚）。
+     Excel 只看在库能不能撑到新货到，不看在途 —— 会出现「紧急补货」但下单日还在两个月后的矛盾。 */
+  const need = p.qty > 0, short = r.r_days != null ? r.r_days <= leadTotal(r) : (hasMan(r) && handDays(r) <= leadTotal(r));
+  if (need && orderInfo(r).key <= 7) return "紧急补货";
+  if (need) return "建议补货";
+  if (short) return "在途覆盖";
+  return "充足";
+}
+const SCLS = {"紧急补货":"bad","断货中":"bad","建议补货":"warn","在途覆盖":"acc","充足":"good","清仓不补":"none","有库存无销量":"warn dash","待填预估":"warn dash","在途·未开售":"none dash","备货中":"none dash","废弃店遗留":"none dash","—":"none"};
+const URG = {"断货中":0,"紧急补货":1,"建议补货":2,"在途覆盖":3,"有库存无销量":4,"在途·未开售":5,"充足":6,"清仓不补":7,"备货中":8,"待填预估":8,"废弃店遗留":9,"—":9};
+function orderInfo(r){
+  const p = planOf(r); if (!p || p.order_in == null) return {txt:"—", now:false, key:9999, sub:""};
+  if (p.order_in <= 0) return {txt:"立即", now:true, key:-1, sub:"已经晚了"};
+  return {txt:md(addDays(p.order_in)), now:false, key:p.order_in, sub:p.order_in+" 天后"};
+}
+function qtyInfo(r){
+  const p = planOf(r); if (!p) return {main:"—", sub:"", key:0};
+  if (r.level === "清仓") return {main:"—", sub:"清仓不补", key:0};
+  if (p.qty <= 0) return {main:"0", sub:"够", key:0};
+  if (p.boxes == null) return {main:n0(p.qty), sub:"箱规缺 · 件数未取整", key:p.qty};
+  return {main:n0(p.qty), sub:p.boxes+" 箱 × "+r.box, key:p.qty};
+}
+function runway(r){
+  const lt = leadTotal(r), max = 200;
+  if (r.t_days == null) return '<span class="z">—</span>';
+  const cls = r.t_days < lt ? "r" : (r.t_days < lt + M.cover ? "a" : "g");
+  const pct = v => Math.min(100, Math.max(0, v/max*100)).toFixed(1)+"%";
+  const tip = `在库能撑 ${n1(r.r_days)} 天；加上在途能撑 ${n1(r.t_days)} 天；补一单要等 ${lt} 天（交期 ${r.lead} + 头程 ${TD[r.transport]}）才到`;
+  return `<span class="run ${cls}" title="${esc(tip)}"><span class="bg"></span><span class="tot" style="width:${pct(r.t_days)}"></span><span class="inh" style="width:${pct(r.r_days)}"></span><span class="lt" style="left:${pct(lt)}"></span></span>`;
+}
+
+/* ───────── 分组 / 筛选 ───────── */
+const mainRows = () => ROWS.filter(r=>!r.staging && !r.legacy);
+/* 算补货的行 = 补货表里的行 + 「备货中」里已经有人填了人工预估的行（备货中的行平时不出建议，填了预估就出）。
+   「本周该下的单」、红点、月度滚动用它；补货表本身和状态筛选仍只用 mainRows */
+const planRows = () => ROWS.filter(r=>!r.legacy && (!r.staging || hasMan(r)));
+/* 红点 = 要动手的：紧急补货，或者断货中且建议补货量 > 0（断货中但别处的货够补的，不算） */
+function isHot(r){ const s=status(r); return s==="紧急补货" || (s==="断货中" && qtyInfo(r).key>0); }
+function personOf(r){ return r.owner; }
+function persons(){
+  const m = new Map();
+  ROWS.filter(r=>!r.legacy).forEach(r=>{
+    const o = m.get(r.owner) || {name:r.owner, n:0, red:0, cross:false};
+    o.n++; if (isHot(r)) o.red++;
+    if (r.flags.includes("跨品类")) o.cross = true;
+    m.set(r.owner,o);
+  });
+  return [...m.values()].sort((a,b)=> (a.name==="未分配")-(b.name==="未分配") || b.n-a.n);
+}
+function visibleMain(){
+  let rs = mainRows().filter(r => state.person===PERSON_ALL || r.owner===state.person);
+  const q = state.q.trim().toLowerCase();
+  if (q) rs = rs.filter(r => (r.asin+" "+r.name+" "+r.skus.join(" ")+" "+r.owner).toLowerCase().includes(q));
+  if (state.status) rs = rs.filter(r => status(r)===state.status);
+  if (state.flag) rs = rs.filter(r => r.flags.includes(state.flag));
+  const so = {
+    /* 默认：级别 S→A→B→清仓；同级内最晚下单日从急到缓，再按日均销量（主管 10-21 第 4 条） */
+    level:(a,b)=> (LV[a.level]??9)-(LV[b.level]??9) || orderInfo(a).key-orderInfo(b).key || b.k-a.k,
+    urgent:(a,b)=> URG[status(a)]-URG[status(b)] || orderInfo(a).key-orderInfo(b).key || b.k-a.k,
+    k:(a,b)=> b.k-a.k,
+    name:(a,b)=> a.name.localeCompare(b.name) || a.asin.localeCompare(b.asin),
+    order:(a,b)=> orderInfo(a).key-orderInfo(b).key,
+  }[state.sort];
+  return rs.sort(so);
+}
+
+/* ───────── 页头 ───────── */
+function renderTop(){
+  $("#pull").textContent = M.pull_time; $("#dend").textContent = M.data_end;
+  $("#bl").textContent = DATA.board_label; const sl = $("#sideLabel"); if (sl) sl.textContent = DATA.board_label;
+  /* 快照过了几天就明说：下面所有「N 天后」「最晚下单日」都是按快照那天算的，不会跟着今天走。
+     阈值 8 天（二期起按「每周一更新」设计：一周里最多隔 7 天；原来是 2 天，周更下来一周 5 天都会亮黄条）。 */
+  const age = Math.floor((Date.now() - new Date(M.today+"T00:00:00").getTime()) / 864e5);
+  const mn = $("#modeNote");
+  if (mn) mn.innerHTML = !LIVE ? "级别 / 运输方式改了只在你这个页面里变，刷新还原"
+    : DATA.inputsError ? "手填项暂时读不出来，现在只能看"
+    : "手填项会存库并留痕" + qtip("手填项（级别 / 运输 / 日均权重 / 销量去噪 / 人工预估 / 箱规 / 备注 / 确认）会存库并留痕（谁、什么时候、旧值 → 新值）");
+  let who = "";
+  if (LIVE){
+    const nm = esc(ME.userName || ME.userId);
+    const how = ME.isAdmin ? "管理员，可改全部" : ME.isOperator ? (EDITABLE.size ? `运营，可改你名下的 ${EDITABLE.size} 个` : "运营，但还没有 ASIN 绑定到你的账号（联系管理员绑定）") : "只能查看（要改请联系管理员加入「运营」）";
+    who = `<span class="chip ${ME.isAdmin||EDITABLE.size?"":"warn"}"><span class="dot"></span>${nm} · ${how}</span>` +
+      (DATA.inputsError ? `<span class="chip warn"><span class="dot"></span>${esc(DATA.inputsError)}</span>` : "") +
+      (ME.isAdmin && DATA.base ? `<a class="btn" href="${esc(DATA.base)}roles" target="_blank" rel="noopener" title="给人加角色、把领星负责人绑定到账号">权限与名下绑定</a>` : "");
+  }
+  $("#topchips").innerHTML = who +
+    (age >= 8 ? `<span class="chip warn"><span class="dot"></span>这是 ${age} 天前的快照，「N 天后」「最晚下单日」都按快照那天算</span>` : "") +
+    `<span class="chip"><span class="dot"></span>数据截止 ${esc(M.data_end)}</span>` +
+    `<span class="chip"><span class="dot"></span>领星取数 ${esc(M.pull_time)}</span>` +
+    `<span class="chip warn"><span class="dot"></span>预测把握：${DATA.board==="lock"?"低（门锁淡旺季估不准）":"中（电工有 2 个旺季可参照）"}</span>` +
+    `<button class="btn pri" id="expBtn">${ICON.copy}导出 CSV</button>`;
+  $("#expBtn").onclick = exportCsv;
+}
+function renderTabs(){
+  const ps = persons();
+  const all = mainRows().length + ROWS.filter(r=>r.staging).length;
+  const allRed = planRows().filter(isHot).length;
+  let h = `<button class="ptab ${state.person===PERSON_ALL?"on":""}" data-p="${PERSON_ALL}">全部 <span class="n">${all}</span>${allRed?` <span class="rd">${allRed}</span>`:""}</button>`;
+  ps.forEach(p=>{
+    h += `<button class="ptab ${state.person===p.name?"on":""}" data-p="${esc(p.name)}">${esc(p.name)} <span class="n">${p.n}</span>${p.red?` <span class="rd">${p.red}</span>`:""}${p.cross?` <span class="xc">跨品类·待确认</span>`:""}${p.name==="未分配"?` <span class="xc">待认领</span>`:""}</button>`;
+  });
+  $("#ptabs").innerHTML = h;
+  $("#ptabs").onclick = e=>{ const b=e.target.closest(".ptab"); if(!b) return; state.person=b.dataset.p; state.status=null; state.flag=null; render(true); };
+  const V = [["order","补货总览"],["month","月度滚动"],["param","参数与口径"]];
+  $("#vtabs").innerHTML = V.map(([k,t])=>`<button class="vtab ${state.view===k?"on":""}" data-v="${k}">${t}</button>`).join("");
+  $("#vtabs").onclick = e=>{ const b=e.target.closest(".vtab"); if(!b) return; state.view=b.dataset.v; render(true); };
+}
+
+/* ───────── 补货总览 ───────── */
+/* 列组表头旁的「?」：目前只有「未来 6 个月」一组有（线上页才有输入框） */
+const GTIP = {fc: LIVE ? qtip("「未来 6 个月」：灰色数字是 AI 预估，输入框留空 = 用 AI 的、填了就按你的算。\n新品还没卖过、AI 没法预估的行（格子下面标「无 AI」）全靠你填，没填的月份按 0 算；填完这一行就会出建议补货量和最晚下单日。") : ""};
+const GROUPS = [["id","身份","#8b91b8"],["sales","销量（件）","#7c8cff"],["stock","库存（件）","#37d39b"],["age","在库库龄（件）· 亚马逊库龄报表口径","#38bdf8"],["po","采购与仓库（件）","#fbbf24"],["plan","补货","#ff5c72"],["fc",LIVE?"未来 6 个月销量预估（基准，件）· 输入框 = 人工预估":"未来 6 个月销量预估（基准，件）","#a78bfa"]];
+/* 按料号的行（by_sku）：库存是海外仓的货；销量是 VC 发货销量。ASIN 行这两个都返回空串，所以 `noSales(r) || 原来的显示` 对 ASIN 行完全不变 */
+const whName = r => r.by_sku ? "海外仓" : "";
+const noSales = r => (r.by_sku && r.v30 == null) ? '<span class="z" title="这一轮没拉到 VC 销量（不知道，不是 0）。要出补货建议，请负责人在「未来 6 个月」里填每月预估">—</span>' : "";
+/* 按料号的行的销量格子加一句「VC 截至几号」：报表比今天晚约 6 天，窗口截到那天 */
+const vcTip = r => r.by_sku && r.sales_end ? ` title="VC 发货销量，窗口截至 ${esc(r.sales_end)}（VC 报表比今天晚几天）"` : "";
+function colDefs(){
+  const cols = [
+    {g:"id", h:"品名 / ASIN", cls:"l stk", f:r=>`<div class="idrow">${thumb(r)}<div><div class="nm1">${esc(r.name)}${r.pstatus!=="—"?`<span class="pill none" style="font-size:11px;padding:2px 6px" title="领星产品状态">${esc(r.pstatus)}</span>`:""}</div><div class="nm2">${r.by_sku ? "料号 "+esc(r.asin)+(r.o_age!=null?` · 海外仓平均库龄 ${n0(r.o_age)} 天`:"") : esc(r.asin)+" · "+esc(r.stores.join("/"))}</div><div class="nm3">${r.flags.map(f=>`<span class="tag ${/断货|逾期|无人|查不到|没拉到/.test(f)?"bad":"warn"}">${esc(f)}</span>`).join("")}</div></div></div>`},
+    {g:"id", h:"负责人", cls:"l", f:r=>`<span>${esc(r.owner)}</span>${r.owner_note?`<div class="faint" style="font-size:11px">${esc(r.owner_note)}</div>`:""}`},
+    {g:"id", h:"级别", cls:"c", f:r=>selCell(r,"level",["S","A","B","清仓"],r._lv0,"手动填：S 主力 / A 利润款 / B 长尾 / 清仓不补。初始值来源："+(r.level_src||"—"))},
+    {g:"id", h:"运输", cls:"c", f:r=>selCell(r,"transport",Object.keys(TD),DEFAULT_T,"默认快船；加急改空运，运营可改")},
+    {g:"sales", h:"近7天", f:r=>noSales(r) || `<span${vcTip(r)}>${n0(r.v7)}</span>`}, {g:"sales", h:"近14天", f:r=>noSales(r) || `<span${vcTip(r)}>${n0(r.v14)}</span>`}, {g:"sales", h:"近30天", f:r=>noSales(r) || `<span${vcTip(r)}>${n0(r.v30)}</span>`},
+    {g:"sales", h:"近60天", f:r=>noSales(r) || (r.v60==null?'<span class="z" title="这份数据里没有 60 天窗口">—</span>':n0(r.v60))},
+    {g:"sales", h:"近90天", f:r=>noSales(r) || (r.v90==null?'<span class="z" title="这份数据里没有 90 天窗口">—</span>':n0(r.v90))},
+    {g:"sales", h:"日均(加权)", f:r=>{
+      if (noSales(r)) return noSales(r);
+      const ed = LIVE && canEdit(r), v = r.k>0 ? n1(r.k) : '<span class="z">0</span>';
+      return `<span class="${ed?"wedit":""}" ${ed?`data-act="w-open" data-a="${r.asin}"`:""} title="${esc(kText(r)+(ed?"　（点一下调整这一行的权重）":""))}">${v}${r._w?' <span class="pen">✎</span>':""}</span>${r.dnOn && Math.abs(r.kx - r.kRaw) > 1e-9 ?`<span class="dnmark" title="${esc("已去噪：去噪前日均 "+n1(r.kRaw)+" 件/天")}">去噪</span>`:""}`;
+    }},
+    {g:"sales", h:"去噪"+qtip("销量去噪（领星补货建议「日销量指定日期去噪」同款，可选、不是必填）：指定某段日子（比如大促那几天）的日销量按一个固定值算。\n去噪后：日均(加权)、未来 6 个月 AI 预估、可撑天数、建议补货量 / 最晚下单日都按去噪后的销量当场重算。\n「近 7 ~ 90 天」几列和月度实际照原样显示（那是事实）。\n点格子查看；能改这一行的人可以设置。"), cls:"c", f:r=>dnCell(r)},
+    {g:"stock", h:"在库", f:r=>n0(nHand(r))+(r.by_sku?`<small class="faint" style="display:block;font-size:11px">${whName(r)}可用</small>`:r.res?`<small class="faint" style="display:block;font-size:11px">含预留/待调仓 ${n0(r.res)}</small>`:"")},
+    {g:"stock", h:"在途", f:r=>n0(r.inb)+(r.by_sku?`<small class="faint" style="display:block;font-size:11px">${whName(r)}在途</small>`:shipEta(r))},{g:"stock", h:"不可售", f:r=>r.unsell?`<span class="faint" ${r.by_sku?`title="${whName(r)}次品"`:""}>${n0(r.unsell)}</span>`:'<span class="z">0</span>'},
+    {g:"stock", h:"在库可撑(天)", f:r=>r.r_days==null?'<span class="z">—</span>':n0(r.r_days)}, {g:"stock", h:"总可撑(天)", f:r=>r.t_days==null?'<span class="z">—</span>':n0(r.t_days)},
+    {g:"stock", h:"库存跑道", cls:"l", f:r=>runway(r)},
+    ...AGEL.map((t,i)=>({g:"age", h:t.replace(/ /g,""), f:r=>ageCell(r,i)})),
+    {g:"age", h:">90天占比", f:r=>oldShare(r)},
+    {g:"po", h:"采购待到货", f:r=>r.po_norm?n0(r.po_norm):'<span class="z">0</span>'},
+    {g:"po", h:"逾期未到", f:r=>r.po_over?`<span class="neg">${n0(r.po_over)}</span>`:'<span class="z">0</span>'},
+    {g:"po", h:"最早到货", f:r=>r.po_eta?esc(r.po_eta.slice(5)):'<span class="z">—</span>'},
+    {g:"po", h:"本地仓", f:r=>(r.local?n0(r.local):'<span class="z">0</span>')+(r.by_sku?'<small class="faint" style="display:block;font-size:11px" title="她的货从国内发到海外仓：本地仓「深圳市极皓智能科技有限公司」= 工厂库存，一直算进供给">工厂库存·计入</small>':"")},
+    {g:"po", h:"海外仓", f:r=>r.by_sku ? '<span class="z" title="这个料号的海外仓货已经放在左边「库存」里（在库 = 海外仓可用，在途 = 海外仓在途），这一列不重复列">见库存</span>' : (r.oversea?n0(r.oversea):'<span class="z">0</span>')},
+    {g:"plan", h:"交期(天)", f:r=>r.lead+(r.lead_src!=="领星"?`<small class="faint" style="display:block;font-size:11px">${esc(r.lead_src)}</small>`:"")},
+    {g:"plan", h:"箱规", f:r=>r.box?n0(r.box)+(r.box!==r._b.box?' <span class="pen" title="手动覆盖过（领星里是 '+(r._b.box||"缺")+'）">✎</span>':""):'<span class="neg">缺</span>'},
+    {g:"plan", h:"补货状态", cls:"c", f:r=>{const s=status(r);return `<span class="pill ${SCLS[s]}">${esc(s)}</span>`}},
+    {g:"plan", h:"建议补货(件)", cls:"qty", f:r=>{const q=qtyInfo(r);return `<b>${q.main}</b><small>${esc(q.sub)}</small>`}},
+    {g:"plan", h:"最晚下单日", cls:"dt", f:r=>{const o=orderInfo(r);return o.txt}, wrap:r=>{const o=orderInfo(r);return o.now?"dt now":"dt"}, sub:r=>orderInfo(r).sub},
+  ];
+  if (LIVE) cols.push({g:"plan", h:"确认", cls:"c", f:r=>{ const s = INPUTS.settings[r.asin];
+    return s && s.confirmedAt ? `<span class="pill good" title="${esc((s.confirmedByName||"")+" "+s.confirmedAt+" 确认")}">已确认</span>` : '<span class="z" title="这一行的预估还没人确认过（AI 的值，没人看过）">未确认</span>'; }});
+  FCM.forEach((m,i)=> cols.push({g:"fc", h:ymLabel(m), f:r=>fcCell(r,i)}));
+  cols.push({g:"fc", h:"把握", cls:"c", f:r=>r.fc?`<span class="pill ${r.conf==="中"?"warn":"none"}" title="${esc(r.method+"：" + r.fnote)}">${esc(r.conf)}</span>`
+    : r.fcEff ? '<span class="pill none" title="没有 AI 预估（这个 ASIN 没有销量历史）：整行按人工填的数算，没填的月份按 0">人工</span>' : '<span class="z">—</span>'});
+  return cols;
+}
+/* ───────── 谁能改 / 单元格怎么画 ───────── */
+const canEdit = r => LIVE && !DATA.inputsError && EDITABLE.has(r.asin);
+/* 这一行为什么只能看（鼠标放上去的提示，也是展开明细里那句话） */
+function whyReadonly(r){
+  if (!LIVE) return "";
+  if (DATA.inputsError) return DATA.inputsError;
+  if (!ME.isAdmin && !ME.isOperator) return "你的角色只能查看。要改，请联系管理员把你加进「运营」角色。";
+  if (!ME.isAdmin && (!r.owner || r.owner==="未分配")) return "这个 ASIN 领星里没写负责人，只有管理员能改。";
+  if (!ME.isAdmin) return "这个 ASIN 的负责人是「"+r.owner+"」，不在你名下" + (EDITABLE.size ? "。" : "——如果它该是你的，请联系管理员把你的账号绑定到你的领星姓名上。");
+  return "废弃店遗留的行不出补货建议，不用填。";
+}
+/* 级别 / 运输：线上只有「能改这一行」的人看到下拉框，其他人看到字；原型页本来就谁都能在本页内存里改 */
+function selCell(r, k, opts, def, title){
+  const cur = r[k];
+  if (LIVE && !canEdit(r)) return `<span class="ro" title="${esc(whyReadonly(r))}">${esc(cur)}</span>`;
+  return `<select class="sel ${cur!==def?"chg":""}" data-k="${k}" data-a="${r.asin}" title="${esc(title)}">${opts.map(x=>`<option ${x===cur?"selected":""}>${x}</option>`).join("")}</select>`;
+}
+const DEFAULT_T = "快船";
+/* 库龄：亚马逊「库存健康报表」口径，与领星「在库」（可售+预留+待调仓）合计不完全相等 —— 只当结构参考，不拿去加减在库数。 */
+const ageSum = r => r.age ? r.age.reduce((a,x)=>a+x,0) : 0;
+function ageCell(r,i){
+  if (!r.age) return '<span class="z" title="这份数据里没有库龄">—</span>';
+  const v = r.age[i]; return v ? n0(v) : '<span class="z">0</span>';
+}
+function oldShare(r){
+  const s = ageSum(r); if (!r.age || s<=0) return '<span class="z">—</span>';
+  return pct((r.age[3]+r.age[4])/s);
+}
+/* 「去噪」格：没设 → 能改的人看到一个「＋」、其他人看到「—」；设了 → 「N 段」（点开看 / 改），没生效时下面一行小字说为什么 */
+function dnCell(r){
+  const why = dnWhyNot(r);
+  if (why) return `<span class="z" title="${esc(why)}">—</span>`;
+  const rules = dnRulesOf(r), ed = canEdit(r);
+  if (!rules.length) return ed ? `<button class="dnadd" data-act="dn-open" data-a="${r.asin}" title="给这一行设置销量去噪（可选）">＋</button>` : '<span class="z">—</span>';
+  /* 下面一行小字说这次改了什么：日均变了写日均；只动了月预估（规则落在近 30 天外，默认权重下日均不看那几天）写预估变了几成 */
+  let sub = r.dn && r.dn.noData ? "这份数据没有逐日销量" : !r.dnOn ? "没落在已有的日子里" : "";
+  if (r.dnOn){
+    const s6 = fc => fc.base.reduce((a,x)=>a+x, 0), f0 = s6(MODEL.aiForecast(r.fc_basis, r.fc_basis.last3, r.kRaw)), f1 = s6(r.fcAi);
+    sub = Math.abs(r.kx - r.kRaw) > 1e-9 ? `日均 ${n1(r.kRaw)}→${n1(r.kx)}` : (f0 > 0 ? `预估 ${f1>=f0?"+":""}${Math.round((f1/f0-1)*100)}%` : "");
+  }
+  return `<span class="wedit" data-act="dn-open" data-a="${r.asin}" title="${esc(rules.map(dnRuleText).join("\n")+(r.dnOn?`\n日均 ${n1(r.kRaw)} → ${n1(r.kx)} 件/天`:"")+"\n（点开"+(ed?"查看 / 修改":"查看")+"）")}">${rules.length} 段</span>${sub?`<small class="faint" style="display:block;font-size:11px">${sub}</small>`:""}`;
+}
+/* 展开明细里「去噪对这一行的影响」：去噪前 → 去噪后（窗口销量 / 日均 / 最近 3 个月 / AI 6 个月合计） */
+function dnEffectHtml(r){
+  const rules = r.dn.rules;
+  const h = `<h4 style="margin-top:12px">销量去噪（${rules.length} 段）${qtip(DN_TIP)}</h4><div class="fml">${rules.map(x=>esc(dnRuleText(x))).join("<br>")}</div>`;
+  if (r.dn.noData) return h + `<div class="faint">这份数据里还没有这一行的逐日销量（下一次每周一更新后才有），现在按原始销量算。</div>`;
+  if (!r.dnOn) return h + `<div class="faint">这些日子都不在已有的逐日销量里（太早、或者还没到），现在不影响计算。</div>`;
+  const raw = winVals(r), s6 = fc => fc.base.reduce((a,x)=>a+x, 0), B = r.fc_basis;
+  const rowsW = WIN.map((d,i)=> raw[i]==null ? "" : `<tr><td class="l">近 ${d} 天销量</td><td>${n0(raw[i])}</td><td>${n0(r.dn.wins[i])}</td></tr>`).join("");
+  const rowsM = B.mode === "new" ? "" : B.months.map((m,j)=>`<tr><td class="l">${ymLong(m)} 月销量</td><td>${n0(B.last3[j])}</td><td>${n0(r.dn.last3[j])}</td></tr>`).join("");
+  return h + `<table><thead><tr><th class="l">项</th><th>去噪前</th><th>去噪后</th></tr></thead><tbody>${rowsW}<tr><td class="l">日均(加权)</td><td>${n1(r.kRaw)}</td><td><b>${n1(r.kx)}</b></td></tr>${rowsM}<tr><td class="l">AI 预估 6 个月合计（基准）</td><td>${n0(s6(MODEL.aiForecast(B, B.last3, r.kRaw)))}</td><td><b>${n0(s6(r.fcAi))}</b></td></tr></tbody></table>
+    <p class="fml" style="margin-top:4px">换掉 ${r.dn.info.days} 天：这几天实际卖了 ${n0(r.dn.info.actual)} 件，按去噪值算 ${n0(r.dn.info.repl)} 件${r.dn.info.unknown?`；另有 ${r.dn.info.unknown} 天没有逐日销量、没换`:""}。表里「近 N 天」几列仍是原始销量。</p>`;
+}
+/* FBA 在途货件（r.ship，模型按领星「FBA 货件」整理）：「在途」格下面一行写最早一批的送达时段，点开看全部 */
+const shipLate = x => !!(x.d1 && x.d1 < M.today);
+/* 在库按日均能撑到哪天（只算 FBA 在库、不含在途）；没有日均 = null */
+const runOutDay = r => r.r_days == null ? null : addDays(Math.floor(r.r_days));
+const isoOf = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+/* 「到之前可能断货」的货件：按日均，在库 + 比它更早到的几批（按最早送达日算到货）撑不到这一批的最早送达日。同一天到的几批一起算。
+   返回 {货件号: 撑到的日子}。只是提示，不进补货公式；没有日均的行不判。 */
+function shipRisk(r){
+  const k = r.kx, out = {};
+  if (!(k > 0) || !r.ship) return out;
+  const t0 = MODEL.dayNo(M.today), byDay = {};
+  r.ship.filter(x => x.d0).forEach(x => { (byDay[x.d0] = byDay[x.d0] || []).push(x); });
+  let avail = nHand(r);
+  Object.keys(byDay).sort().forEach(d => {
+    const need = (MODEL.dayNo(d) - t0) * k;
+    if (avail < need) byDay[d].forEach(x => { out[x.id] = isoOf(addDays(Math.floor(avail / k))); });
+    byDay[d].forEach(x => { avail += x.n; });
+  });
+  return out;
+}
+function shipEta(r){
+  if (!r.ship || !r.ship.length) return "";
+  /* 写「下一批」：送达时段还没过的里面最早的；全都过了（都在签收）才写最早那批、标红 */
+  const nLate = r.ship.filter(shipLate).length;
+  const x = r.ship.find(y => y.d0 && !shipLate(y)) || r.ship.find(y => y.d0) || r.ship[0];
+  const win = x.d0 ? `${mdS(x.d0)}~${mdS(x.d1)}` : "送达时段未定";
+  const tip = "还没签收完的 FBA 货件 "+r.ship.length+" 批、共 "+r.ship_n+" 件；下一批送达时段 "+win+" · "+n0(x.n)+" 件"
+    + (nLate ? "；另有 "+nLate+" 批已过送达时段还在签收" : "") + "（点开看每一批）";
+  return `<span class="shipeta ${shipLate(x)?"late":""}" data-act="ship-open" data-a="${r.asin}" title="${esc(tip)}">下一批 ${win}${r.ship.length>1?` · 共${r.ship.length}批`:""}</span>`;
+}
+/* 货件表。compact = 展开明细里那张（列窄，不写货件名）；小窗里是完整版 */
+function shipTableHtml(r, compact){
+  const ro = runOutDay(r), risk = shipRisk(r), nRisk = Object.keys(risk).length;
+  const rows = r.ship.map(x=>{
+    const tags = (shipLate(x) ? `<span class="tag warn" title="送达时段的最后一天已经过了，货件还没签收完">已过送达时段</span>` : "")
+      + (risk[x.id] ? `<span class="tag bad" title="${esc("按日均 "+n1(r.kx)+" 件/天，在库 + 更早到的几批撑到约 "+mdS(risk[x.id])+"，这批最早 "+mdS(x.d0)+" 才到")}">到之前可能断货</span>` : "");
+    return `<tr><td class="l"><span class="num">${esc(x.id)}</span>${compact ? "" : `<div class="faint" style="font-size:11px">${esc(x.nm)}</div>`}</td><td class="l">${esc(x.st)}</td>${compact ? "" : `<td>${esc(mdS(x.sent))}</td>`}<td class="l">${x.d0?`${esc(mdS(x.d0))} ~ ${esc(mdS(x.d1))}`:'<span class="z">未定</span>'}${tags}</td>${compact ? "" : `<td>${esc(x.fc)}</td>`}<td><b>${n0(x.n)}</b></td>${compact ? "" : `<td class="faint">${n0(x.dec)} / ${n0(x.rec)}</td>`}</tr>`;
+  }).join("");
+  const diff = r.ship_n - r.inb;
+  const head = compact ? `<th class="l">货件</th><th class="l">状态</th><th class="l">送达时段</th><th>在途</th>`
+    : `<th class="l">货件</th><th class="l">状态</th><th>发货</th><th class="l">送达时段</th><th>物流中心</th><th>在途</th><th>申报 / 已签收</th>`;
+  const pad = compact ? "<td></td><td></td>" : "<td></td><td></td><td></td><td></td>";
+  return `<table class="shipt"><thead><tr>${head}</tr></thead><tbody>${rows}<tr><td class="l">合计</td>${pad}<td><b>${n0(r.ship_n)}</b></td>${compact ? "" : "<td></td>"}</tr></tbody></table>
+    <p class="fml" style="margin-top:4px">货件里还没签收的合计 ${n0(r.ship_n)} 件；表里「在途」${n0(r.inb)} 件${Math.abs(diff)<1?"，一致":`，差 ${diff>0?"+":""}${n0(diff)} 件`}。${qtip("「在途」= 领星 FBA 库存里的实际在途（补货计算用它）；这张表 = 领星「FBA 货件」里还没签收完的货件，在途件数 = 申报量 − 已签收量。两者来自不同的表、刷新时点也不同，一般差几件（退货回仓、刚签收还没上架之类）。\n送达时段 = 领星「FBA 货件 → 货件详情 → 配送服务」里的那个时间段（亚马逊给的预计送达）。\n「到之前可能断货」= 按日均，在库加上比它更早到的几批（按最早送达日算），撑不到这一批的最早送达日。\n只展示，不改补货计算：补货仍按「在途的货都会到」算。")}${ro?` 只算在库，按日均能撑到 <b>${mdS(isoOf(ro))}</b>（约 ${n0(r.r_days)} 天）${nRisk?`；<span class="neg">${nRisk} 批到之前可能断货</span>`:"；每一批到之前都撑得住"}。`:""}</p>`;
+}
+function openShip(r){
+  if (!r.ship || !r.ship.length) return;
+  $("#modal").innerHTML = `<div class="mask"><div class="modal wide" role="dialog" aria-label="FBA 在途货件">
+    <h3>${esc(r.name)} · FBA 在途货件（${r.ship.length} 批）</h3><div class="faint num" style="font-size:12.5px">${esc(r.asin)} · 领星「FBA → FBA货件」· 取数 ${esc(M.pull_time)}</div>
+    <div style="margin-top:10px;overflow:auto">${shipTableHtml(r)}</div>
+    <div class="mbar"><button class="btn" data-m="cancel">关闭</button></div></div></div>`;
+  $("#modal").onclick = e=>{ if (e.target.classList.contains("mask") || e.target.closest("[data-m=cancel]")) closeModal(); };
+}
+/* 未来 6 个月的格子：线上能改这一行的人 = 一个输入框（留空 = 用 AI 的，灰字是 AI 值）；其他人 = 看到生效的数，填了人工的标「人工」 */
+function fcCell(r,i){
+  const ym0 = FCM[i];
+  if (!r.fcAi){
+    /* 没有 AI 预估（新品没卖过 / 备货中）：没有「灰字 AI 值」可对照，能改的人直接看到空输入框（占位 0 = 不填就按 0 算）；其他人只看到别人填的数 */
+    if (r.legacy) return '<span class="z">—</span>';
+    const m0 = r.man ? r.man[ym0] : null;
+    if (LIVE && canEdit(r)){
+      return `<div class="fcc"><input class="mi ${m0!=null?"set":""}" type="text" inputmode="numeric" autocomplete="off" data-a="${r.asin}" data-ym="${ym0}" value="${m0!=null?m0:""}" placeholder="0" title="${esc(ymLong(ym0)+" 人工预估（件/月）。"+(r.by_sku ? "这个料号还没有 VC 销量（还没开卖 / 这一轮没拉到）" : "这个 ASIN 没有销量历史")+"，AI 没法预估，全靠你填；没填的月份按 0 算。填了以后，这一行的补货量、最晚下单日会当场算出来。")}"><small>无 AI</small></div>`;
+    }
+    return m0!=null ? `<div class="fcc"><b class="man">${n0(m0)}</b> <span class="tag">人工</span><small>无 AI</small></div>` : '<span class="z">—</span>';
+  }
+  const ym = ym0, man = r.man ? r.man[ym] : null, ai = r.fcAi;
+  const lo = ai.low[i], hi = ai.high[i], b = ai.base[i];
+  const range = (Math.round(lo)!==Math.round(hi)) ? `AI ${n0(lo)}–${n0(hi)}` : `AI ${n0(b)}`;
+  if (LIVE && canEdit(r)){
+    return `<div class="fcc ${r.conf==="低"&&man==null?"dim":""}"><input class="mi ${man!=null?"set":""}" type="text" inputmode="numeric" autocomplete="off" data-a="${r.asin}" data-ym="${ym}" value="${man!=null?man:""}" placeholder="${n0(b)}" title="${esc(ymLong(ym)+" 人工预估（件/月）。留空 = 用 AI 的 "+n0(b)+"。填了以后，这一行的补货量、最晚下单日会当场重算。")}"><small>${range}</small></div>`;
+  }
+  if (man!=null) return `<div class="fcc"><b class="man">${n0(man)}</b> <span class="tag">人工</span><small>AI ${n0(b)}</small></div>`;
+  return `<div class="fcc ${r.conf==="低"?"dim":""}">${n0(b)}${Math.round(lo)!==Math.round(hi) ? `<small>${n0(lo)}–${n0(hi)}</small>` : ""}</div>`;
+}
+function tableHtml(rows, noMax){
+  const cols = colDefs();
+  const hide = Object.keys(state.groups).filter(k=>!state.groups[k]).map(k=>"hide-"+k).join(" ");
+  let h = `<div class="twrap"${noMax?' style="max-height:none"':""}><table class="t ${hide}"><thead><tr class="gh">`;
+  GROUPS.forEach(([k,t,c])=>{ const n=cols.filter(x=>x.g===k).length; h+=`<th class="${k==="id"?"":"g-"+k}" colspan="${n}" style="--gc:${c};${k==="id"?"left:0;z-index:6":""}">${t}${GTIP[k]||""}</th>`; });
+  h += `</tr><tr class="ch">`;
+  cols.forEach(c=> h+=`<th class="${(c.cls||"").replace(/\bqty\b|\bdt\b/g,"")} ${c.g==="id"?"":"g-"+c.g}">${c.h}</th>`);
+  h += `</tr></thead><tbody>`;
+  const vis = cols.filter(c=>c.g==="id"||state.groups[c.g]).length;
+  rows.forEach(r=>{
+    const open = state.open.has(r.asin);
+    h += `<tr class="r ${open?"open":""}" data-a="${r.asin}">`;
+    cols.forEach(c=>{ const cls=(c.wrap?c.wrap(r):c.cls||""); h += `<td class="${cls} ${c.g==="id"?"":"g-"+c.g}">${c.f(r)}${c.sub?`<small>${esc(c.sub(r))}</small>`:""}</td>`; });
+    h += `</tr>`;
+    if (open) h += `<tr class="d"><td colspan="${vis}">${detailHtml(r)}</td></tr>`;
+  });
+  return h + `</tbody></table></div>`;
+}
+
+function weekStrip(rows){
+  const cand = rows.filter(r=>{ const s=status(r); return (s==="紧急补货"||s==="建议补货"||s==="断货中") && orderInfo(r).key<=7 && qtyInfo(r).key>0; })
+    .sort((a,b)=> orderInfo(a).key-orderInfo(b).key || qtyInfo(b).key-qtyInfo(a).key);
+  const later = rows.filter(r=>{ const s=status(r); return (s==="建议补货"||s==="紧急补货") && orderInfo(r).key>7 && orderInfo(r).key<=30 && qtyInfo(r).key>0; }).length;
+  let h = `<div class="sec"><div class="sh"><h2>本周该下的单${qtip("最晚下单日在 7 天内（含已经晚了的）\n按基准预测、各行当前选的运输方式算\n供给口径：" + supText())}</h2>${later?`<span class="note">往后 30 天内还有 ${later} 个</span>`:""}</div>`;
+  if (!cand.length) return h + `<div class="panel empty">${state.person===PERSON_ALL?"":esc(state.person)+" 本周没有要下的单。"}${later?`30 天内还有 ${later} 个，往下看表。`:"往后 30 天也没有。"}</div></div>`;
+  h += `<div class="week">`;
+  cand.slice(0,12).forEach(r=>{
+    const o=orderInfo(r), q=qtyInfo(r);
+    const peak = Math.max(0,...Object.entries(r.hist||{}).filter(([m])=>m<M.cur_ym).slice(-6).map(([,v])=>v));
+    const oos = status(r)==="断货中" ? `<div class="q neg">断货中：近30天只卖 ${n0(r.v30)} 件，近 6 个月最高月销量 ${n0(peak)}</div>` : "";
+    h += `<button class="wk ${o.now?"hot":""}" data-open="${r.asin}"><div class="t"><span class="nmw">${thumb(r,"sm")}<span class="nm">${esc(r.name)}</span></span><span class="when ${o.now?"now":""}">${o.now?"立即下单":"最晚 "+o.txt}</span></div>
+      <div class="ow">${esc(r.owner)} · ${r.by_sku?"料号 ":""}${esc(r.asin)} · ${esc(r.transport)}${LIVE && !(INPUTS.settings[r.asin]||{}).confirmedAt ? " · 预估未确认" : ""}${r.man ? " · 含人工预估" : ""}</div><div class="q">建议补 <b class="num">${q.main}</b> 件 · ${esc(q.sub)}${r.conf==="低"?` · <span class="neg">预测把握低</span>`:""}</div>${oos}</button>`;
+  });
+  if (cand.length>12) h += `<div class="wk"><div class="q">还有 ${cand.length-12} 个，见下表</div></div>`;
+  return h + `</div></div>`;
+}
+
+function flagChips(rows){
+  const all = mainRows().filter(r => state.person===PERSON_ALL || r.owner===state.person);
+  const cnt = {}; all.forEach(r=>{ const s=status(r); cnt[s]=(cnt[s]||0)+1; });
+  const fl = f => all.filter(r=>r.flags.includes(f)).length;
+  const S = (s,c)=>`<button class="fchip ${c||""} ${state.status===s?"on":""}" data-st="${s}">${s} <b>${cnt[s]||0}</b></button>`;
+  const F = (f,c)=>`<button class="fchip ${c||""} ${state.flag===f?"on":""}" data-fl="${f}">${f} <b>${fl(f)}</b></button>`;
+  return `<div class="fchips">${S("紧急补货","red")}${S("断货中","red")}${S("建议补货","amb")}${S("在途覆盖")}${S("充足")}${S("有库存无销量")}${hasSku()?S("待填预估","amb"):""}${S("清仓不补")}<span class="faint" style="padding:4px 2px">|</span>${F("采购逾期未到","red")}${F("无人认领","red")}${F("箱规缺")}${F("交期缺")}${F("跨品类")}</div>`;
+}
+
+function stageHtml(){
+  const rs = ROWS.filter(r=>r.staging && (state.person===PERSON_ALL||r.owner===state.person));
+  if (!rs.length) return "";
+  /* 备货中的行和补货表用同一套列 / 同一个输入框：没有销量历史，AI 预估不了，在「未来 6 个月」里填每月预估，这一行就会算出建议补货量和最晚下单日（没填 = 只列货，不出建议） */
+  const n = rs.filter(hasMan).length;
+  const tip = "采购在路上或货在本地仓 / 海外仓，还没开售\nAI 没法预估它们，" + (LIVE?"能改的人":"负责人") + "在「未来 6 个月」里填每月预估，就会出建议补货量和最晚下单日；没填的月份按 0 算。\n默认不把海外仓 / 本地仓的货算进供给，要算请点上面的药丸";
+  return `<div class="sec"><div class="sh"><h2>备货中（FBA 还没有货）${qtip(tip)}</h2><span class="note">${rs.length} 个${n?`（现在 ${n} 个已经填了）`:""}</span></div>${tableHtml(rs, true)}</div>`;
+}
+function legacyHtml(){
+  const rs = ROWS.filter(r=>r.legacy);
+  if (!rs.length) return "";
+  let h = `<div class="sec"><div class="sh"><h2>废弃店遗留库存${qtip("Hxray / DemoHomeOfficial 是已停用的店，只读，不出补货建议")}</h2><span class="note">${rs.length} 个</span> <button class="btn" id="legTog">${state.showLegacy?"收起":"展开"}</button></div>`;
+  if (state.showLegacy){
+    h += `<div class="twrap" style="max-height:none"><table class="t"><thead><tr class="ch"><th class="l">品名 / ASIN</th><th class="l">负责人</th><th>可售</th><th>预留</th><th>在途</th><th>近30天销量</th></tr></thead><tbody>`;
+    rs.forEach(r=>{ h+=`<tr><td class="l"><div class="idrow">${thumb(r)}<div><div class="nm1">${esc(r.name)}</div><div class="nm2">${esc(r.asin)} · ${esc(r.stores.join("/"))}</div></div></div></td><td class="l">${esc(r.owner)}</td><td>${n0(r.fcl)}</td><td>${n0(r.res)}</td><td>${n0(r.inb)}</td><td>${n0(r.v30)}</td></tr>`; });
+    h += `</tbody></table></div>`;
+  }
+  return h + `</div>`;
+}
+
+/* ───────── 按料号的行：分仓明细 ─────────
+   一个料号在领星「仓库库存明细」里，每个仓一行：可用 / 在途 / 锁定 / 待检 / 次品。展开明细里画，数据在行的 wh 里（sku_stock.py）。 */
+function whText(w){
+  return [["valid","可用"],["onway","在途"],["lock","锁定"],["qc","待检"],["bad","次品"]].filter(([k])=>w[k]).map(([k,t])=>t+" "+n0(w[k])).join(" · ");
+}
+
+function renderOrder(){
+  const rows = visibleMain();
+  const all = mainRows().filter(r => state.person===PERSON_ALL || r.owner===state.person);
+  let h = "";
+  const unassigned = ROWS.filter(r=>r.owner==="未分配" && !r.legacy).length;
+  const over = mainRows().filter(r=>r.flags.includes("采购逾期未到")).length;
+  if (state.person===PERSON_ALL && (unassigned||over)){
+    h += `<div class="banner warn"><div><b>先看这两件事：</b>${unassigned?`${unassigned} 个 ASIN 领星没写负责人（已归「未分配」页签，等运营认领）；`:""}${over?`${over} 个 ASIN 的采购单已过预计到货日还没到（逾期的货我没算进供给，只在表里标红）。`:""}</div></div>`;
+  }
+  h += weekStrip(planRows().filter(r => state.person===PERSON_ALL || r.owner===state.person));
+  h += `<div class="sec"><div class="sh"><h2>补货计算表${qtip("点一行展开看库存来源、采购单和计算过程")}</h2><span class="note">${rows.length} / ${all.length} 个</span></div>`;
+  const wide = ROWS.filter(r => !r.legacy && (state.person===PERSON_ALL || r.owner===state.person));      // 药丸的「N 个有货」连备货中的一起数
+  const nO = wide.filter(r=>r.oversea>0).length, nL = wide.filter(r=>!r.by_sku && r.local>0).length;
+  const supBtn = (k,label,n)=>`<button class="fchip sup ${state.sup[k]?"on":""}" data-sup="${k}" aria-pressed="${state.sup[k]}" title="${esc(label+"：现在有 "+n+" 个 ASIN 在这个仓里有货。点一下"+(state.sup[k]?"取消计入":"把它的货算进供给"))}">${label} <b class="st">${state.sup[k]?"已计入":"不计入"}</b> <span class="ct">${n} 个有货</span></button>`;
+  h += `<div class="bar">
+    <span class="gtog">预测按</span><span class="seg" id="scn">${["low","base","high"].map(k=>`<button data-s="${k}" class="${state.scenario===k?"on":""}">${SCN[k]}</button>`).join("")}</span>
+    <span class="gtog">供给口径</span><span class="fchips">${supBtn("o","海外仓",nO)}${supBtn("l","本地仓",nL)}</span>
+    <span class="gtog">排序</span><select class="sel" id="sortSel"><option value="level" ${state.sort==="level"?"selected":""}>级别 S→A→B→清仓</option><option value="urgent" ${state.sort==="urgent"?"selected":""}>最急的在前</option><option value="order" ${state.sort==="order"?"selected":""}>最晚下单日</option><option value="k" ${state.sort==="k"?"selected":""}>日均销量</option><option value="name" ${state.sort==="name"?"selected":""}>品名</option></select>
+    <input class="inp" id="qin" placeholder="搜 ASIN / 品名 / SKU" value="${esc(state.q)}">
+    <span class="gtog">显示列组</span><span class="fchips">${[["sales","销量"],["stock","库存"],["age","库龄"],["po","采购与仓库"],["plan","补货"],["fc","未来6个月"]].map(([k,t])=>`<button class="fchip ${state.groups[k]?"on":""}" data-g="${k}">${t}</button>`).join("")}</span>
+  </div>
+  <div class="supnote">现在的供给口径：<b>${supText()}</b>${qtip((state.sup.o||state.sup.l?"":"默认只看 FBA（海外仓、本地仓的货不算进供给，只在「采购与仓库」里列出来）。\n") + "药丸只影响「补货状态 / 建议补货 / 最晚下单日」，不改「在库」「可撑天数」（那几项本来就只算 FBA）。")}${hasSku() ? `<span class="sep">标「按料号」的行（不挂 ASIN 的货，名单由工程维护）${qtip("标「按料号」的行（不挂 ASIN 的货，名单由工程维护）：「在库 / 在途 / 不可售」是海外仓的可用 / 在途 / 次品，海外仓的货一直算进供给（这些料号没有 FBA，海外仓就是它们的主仓）；本地仓「深圳市极皓智能科技有限公司」是她的工厂库存，也一直算（这两样都不受上面药丸控制），采购待到货照旧算。\n销量是 VC 发货销量（各 VC 店、各 ASIN 加起来），窗口截到 VC 报表最新一天" + (SKU_VC_END ? "（" + SKU_VC_END + "）" : "") + "；AI 预估是按 VC 日均平推、把握低，有计划请直接填人工预估。还没开卖、VC 没配对的料号销量按 0，状态是「待填预估」。")}</span>` : ""}</div>`;
+  if (SKU_ERR) h += `<div class="banner warn"><div>按料号的货：${esc(SKU_ERR)}</div></div>`;
+  h += flagChips(rows);
+  h += `<div style="height:8px"></div>`;
+  h += rows.length ? tableHtml(rows)
+    : `<div class="panel empty">没有符合条件的行。<button class="btn" id="clr">清除筛选</button></div>`;
+  h += `</div>` + stageHtml() + legacyHtml();
+  $("#view").innerHTML = h;
+  const v = $("#view");
+  v.onclick = e=>{
+    const ac = e.target.closest("[data-act]"); if (ac){ onAct(ac); return; }
+    const wk = e.target.closest(".wk[data-open]"); if (wk){ state.open.add(wk.dataset.open); state.status=null; state.flag=null; render(); const t=$(`tr.r[data-a="${wk.dataset.open}"]`); t&&t.scrollIntoView({block:"center"}); return; }
+    const sg = e.target.closest("#scn button"); if (sg){ state.scenario=sg.dataset.s; render(); return; }
+    const sp = e.target.closest("[data-sup]"); if (sp){ state.sup[sp.dataset.sup] = !state.sup[sp.dataset.sup]; render(); return; }
+    const st = e.target.closest("[data-st]"); if (st){ state.status = state.status===st.dataset.st?null:st.dataset.st; render(); return; }
+    const fl = e.target.closest("[data-fl]"); if (fl){ state.flag = state.flag===fl.dataset.fl?null:fl.dataset.fl; render(); return; }
+    const gg = e.target.closest("[data-g]"); if (gg){ state.groups[gg.dataset.g]=!state.groups[gg.dataset.g]; render(); return; }
+    if (e.target.closest("#clr")){ state.status=null; state.flag=null; state.q=""; render(); return; }
+    if (e.target.closest("#legTog")){ state.showLegacy=!state.showLegacy; render(); return; }
+    if (e.target.closest("select")||e.target.closest("input")||e.target.closest(".det")) return;
+    const tr = e.target.closest("tr.r"); if (tr){ const a=tr.dataset.a; state.open.has(a)?state.open.delete(a):state.open.add(a); render(); }
+  };
+  v.onchange = e=>{
+    const s = e.target.closest("select[data-k]");
+    if (s){
+      const r=ROWS.find(x=>x.asin===s.dataset.a), k=s.dataset.k, old=r[k];
+      if (LIVE){ saveSetting(r, {[k]: s.value}, (k==="level"?"级别":"运输方式")+"："+old+" → "+s.value+"（已保存）"); return; }
+      r[k]=s.value; logChange(r,k==="level"?"级别":"运输方式",old,s.value); render(); return;
+    }
+    const mi = e.target.closest("input.mi"); if (mi){ saveManual(ROWS.find(x=>x.asin===mi.dataset.a), mi.dataset.ym, mi.value); return; }
+    if (e.target.id==="sortSel"){ state.sort=e.target.value; render(); }
+  };
+  v.onkeydown = e=>{
+    if (e.key!=="Enter" || !e.target.closest("input")) return;
+    const t = e.target, go = t.dataset && t.dataset.enter && $(t.dataset.enter);
+    if (go) go.click(); else t.blur();       // 月预估输入框：回车 = 失去焦点 = 保存；箱规 / 备注：回车 = 点它旁边的「保存」
+  };
+  if (LIVE) state.open.forEach(loadLog);
+  const qin = $("#qin");
+  if (qin){ qin.oninput = ()=>{ state.q=qin.value; const pos=qin.selectionStart; render(); const q2=$("#qin"); q2.focus(); q2.setSelectionRange(pos,pos); }; }
+  document.querySelectorAll(".chartbox").forEach(initChart);
+}
+function logChange(r,field,o,n){
+  const t = new Date(); const ts = String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")+":"+String(t.getSeconds()).padStart(2,"0");
+  state.log.unshift({ts, asin:r.asin, name:r.name, field, o, n});
+  toast(`${r.name}：${field} ${o} → ${n}（原型里只在本页生效，真实版会记下谁改的）`);
+}
+
+/* ───────── 明细 + 图 ───────── */
+function detailHtml(r){
+  const p = planOf(r);
+  const cdata = chartSeries(r);
+  const noAi = r.by_sku ? (r.v30 == null ? "这一轮没拉到这个料号的 VC 销量" : "这个料号还没有 VC 销量（还没开卖，或 VC 里没配对 ASIN）") : "这个 ASIN " + (r.staging ? "还没开售" : "没有销量历史");
+  let h = `<div class="det"><div><h4>${r.by_sku ? "VC 月销量（只拉了近几个月）+ 未来 6 个月预估" : "近 24 个月销量 + 未来 6 个月预估"}</h4><div class="chartbox" data-series='${esc(JSON.stringify(cdata))}'></div>
+    ${r.by_sku && !r.fcEff && !Object.keys(r.hist||{}).length ? '<div class="faint">没有 VC 销量、也还没有人填预估，所以没有曲线。</div>' : ""}
+    <div class="legend"><span><i></i>实际${r.by_sku ? "（VC）" : ""}</span><span><i class="d"></i>预估（基准）</span><span><i class="b"></i>预估区间</span><span>竖线 = 今天</span></div>
+    <p class="fml" style="margin-top:6px">${r.fc ? `<b>${esc(r.method)}</b> · 把握 <b>${esc(r.conf)}</b>。${esc(r.fnote||"")}`
+      : `<b>没有 AI 预估</b>：${noAi}，AI 无从预估。${r.fcEff ? "现在整行按人工填的数算，没填的月份按 0。" : (LIVE && canEdit(r) ? "在表格「未来 6 个月」那几列里填每月预估，建议补货量和最晚下单日就会算出来。" : "要出建议，请负责人在「未来 6 个月」里填每月预估。")}`}</p></div>`;
+  if (r.by_sku){
+    h += `<div><h4>库存在哪些仓（领星「仓库库存明细」· 按料号）${qtip("海外仓的「可用」「在途」就是上面表格「在库」「在途」两列；本地仓的货另列在「采购与仓库」里，由「本地仓」药丸决定算不算。待检 / 锁定 / 次品不算进供给。")}</h4>`;
+    h += r.wh.length ? `<table><thead><tr><th class="l">仓库</th><th>可用</th><th>在途</th><th>锁定</th><th>待检</th><th>次品</th></tr></thead><tbody>${r.wh.map(w=>`<tr><td class="l"><span class="${w.type===3?"":"faint"}">${esc(w.name)}</span>${w.type===3?"":' <span class="faint">（本地仓）</span>'}</td><td>${n0(w.valid)}</td><td>${n0(w.onway)}</td><td>${n0(w.lock)}</td><td>${n0(w.qc)}</td><td>${n0(w.bad)}</td></tr>`).join("")}</tbody></table>`
+      : `<div class="faint">${r.found===false ? "领星「仓库库存明细」里查不到这个料号（名单写错了 / 已停用？）" : r.found===null ? "这一轮没拉到库存明细，上面的数不可信" : "哪个仓都没货"}</div>`;
+  } else {
+  h += `<div><h4>库存来自哪些店 / MSKU（FBA）</h4>`;
+  h += r.src_rows.length ? `<table><thead><tr><th class="l">MSKU</th><th>可售</th><th>预留</th><th>在途</th><th>不可售</th></tr></thead><tbody>${r.src_rows.map(x=>`<tr><td class="l">${esc(x.msku)}</td><td>${n0(x.fcl)}</td><td>${n0(x.res)}</td><td>${n0(x.inb)}</td><td>${n0(x.unsell)}</td></tr>`).join("")}</tbody></table>` : `<div class="faint">FBA 没有货</div>`;
+  /* FBA 在途货件（三期）：每一批的送达时段。老数据没有 ship_ok 这个键 = 还没开始拉货件 */
+  if (r.ship && r.ship.length) h += `<h4 style="margin-top:12px">FBA 在途货件（${r.ship.length} 批 · 送达时段）<button class="btn sm" style="margin-left:8px" data-act="ship-open" data-a="${r.asin}">看完整的</button></h4>` + shipTableHtml(r, true);
+  else if (r.inb > 0) h += `<h4 style="margin-top:12px">FBA 在途货件</h4><div class="faint">${M.ship_ok === undefined ? "这份数据里还没有货件明细（下一次每周一更新后才有）"
+    : M.ship_ok ? "领星「FBA 货件」里没找到这个 ASIN 还没签收完的货件（「在途」来自 FBA 库存，可能是退货 / 调拨在路上）" : "这一轮没拉到领星「FBA 货件」，看不到各批的送达时段"}</div>`;
+  }
+  if (r.age){
+    const as = ageSum(r), diff = as - nHand(r);
+    h += `<h4 style="margin-top:12px">在库库龄（亚马逊库龄报表口径）</h4>`;
+    h += as>0 ? `<table><thead><tr><th class="l">库龄</th><th>件数</th><th>占比</th></tr></thead><tbody>${AGEL.map((t,i)=>`<tr><td class="l">${esc(t)}</td><td>${n0(r.age[i])}</td><td>${pct(r.age[i]/as)}</td></tr>`).join("")}<tr><td class="l">合计</td><td>${n0(as)}</td><td></td></tr></tbody></table>
+      <p class="fml" style="margin-top:4px">库龄合计 ${n0(as)} 件；领星「在库」（可售+预留+待调仓）${n0(nHand(r))} 件${diff===0?"，一致":`，差 ${diff>0?"+":""}${n0(diff)} 件`}。${qtip("两者来自不同报表（库龄报表有自己的取数时点、也含刚到仓还没计龄的货），只当「货龄结构」参考，不拿去加减在库数。")}</p>` : `<div class="faint">库龄报表里这个 ASIN 没有货</div>`;
+  }
+  h += `<h4 style="margin-top:12px">采购单（待到货）${qtip(r.by_sku ? "按料号记" : "按 SKU 记，同 SKU 的 ASIN 按近 30 天销量分摊")}</h4>`;
+  h += r.po_lines.length && r.by_sku ? `<table><thead><tr><th class="l">单号</th><th>预计到货</th><th>件数</th></tr></thead><tbody>${r.po_lines.map(x=>`<tr><td class="l">${esc(x.order)}</td><td class="${x.overdue?"neg":""}">${esc(x.eta.slice(5))}${x.overdue?" 逾期":""}</td><td>${n0(x.qty)}</td></tr>`).join("")}</tbody></table>`
+    : r.po_lines.length ? `<table><thead><tr><th class="l">单号</th><th>预计到货</th><th>整单件数</th><th>共用 ASIN</th><th>算给本 ASIN</th></tr></thead><tbody>${r.po_lines.map(x=>`<tr><td class="l">${esc(x.order)}</td><td class="${x.overdue?"neg":""}">${esc(x.eta.slice(5))}${x.overdue?" 逾期":""}</td><td>${n0(x.qty)}</td><td>${x.shared_by}</td><td>${n0(x.mine)}</td></tr>`).join("")}</tbody></table>` : `<div class="faint">没有待到货的采购单</div>`;
+  h += `</div><div><h4>这一行的数怎么来的（按「${SCN[state.scenario]}」预测 · ${esc(r.transport)}）</h4>`;
+  if (p){
+    const useO = !r.by_sku && state.sup.o && r.oversea>0, useL = r.by_sku ? r.local>0 : (state.sup.l && r.local>0);
+    const sup = nHand(r)+r.inb+r.po_norm+(useO?r.oversea:0)+(useL?r.local:0);
+    const skipped = [!useO && r.oversea>0 ? `海外仓 ${n0(r.oversea)} 件` : "", !useL && r.local>0 ? `本地仓 ${n0(r.local)} 件` : ""].filter(Boolean);
+    const lt=leadTotal(r), need=lt+M.safety+M.cover, L1 = r.by_sku ? "海外仓可用" : "在库", L2 = r.by_sku ? "海外仓在途" : "在途";
+    h += `<dl class="kv">
+      ${r.by_sku && r.v30 == null ? "<dt>日均销量</dt><dd>这一轮没拉到 VC 销量，只按你填的每月预估算；本月余下的天数按 0 算</dd>" : `<dt>日均（加权）</dt><dd>${esc(kText(r))}${r.by_sku && r.sales_end ? `（VC 发货销量，窗口截至 ${esc(r.sales_end)}）` : ""}</dd>`}
+      <dt>供给口径</dt><dd class="t">${esc(supTextOf(r))}</dd>
+      <dt>前置期</dt><dd>${lt} 天 = 交期 ${r.lead} + 头程 ${TD[r.transport]}（${esc(r.transport)}）</dd>
+      <dt>要备够</dt><dd>${need} 天 = 前置期 ${lt} + 安全 ${M.safety} + 到仓后能卖 ${M.cover}</dd>
+      <dt>这段时间要卖</dt><dd>${n0(p.need_total)} 件（按预估曲线，不是日均×天数）</dd>
+      <dt>现有供给</dt><dd>${n0(sup)} 件 = ${L1} ${n0(nHand(r))} + ${L2} ${n0(r.inb)} + 采购 ${n0(r.po_norm)}${useO?` + 海外仓 ${n0(r.oversea)}`:""}${useL?` + ${r.by_sku?"工厂库存（本地仓）":"本地仓"} ${n0(r.local)}`:""}</dd>${skipped.length?`
+      <dt>没算进供给</dt><dd class="t">${esc(skipped.join("、"))}（点上面的「海外仓 / 本地仓」药丸可以算进去）</dd>`:""}
+      <dt>缺口</dt><dd>${n0(Math.max(0,p.need_total-sup))} 件 → ${r.box?`按箱规 ${r.box} 向上取整`:"箱规缺，没法取整"} → <b>${n0(p.qty)} 件</b></dd>
+      <dt>供给撑到</dt><dd>${p.dry_in==null?"很久以后":md(addDays(p.dry_in))+"（"+p.dry_in+" 天后）"} → 最晚下单日 = 撑到的日子 − 前置期 − 安全 5 天</dd>
+    </dl>`;
+    if (r.po_over) h += `<p class="fml" style="margin-top:8px"><span class="neg">逾期未到的采购 ${n0(r.po_over)} 件没有算进供给</span>${qtip("预计到货日已过但还没到，不能当作马上会到的货。到了再算。")}</p>`;
+    if (r.dn) h += dnEffectHtml(r);
+  } else h += `<div class="faint">没有销量也没有历史，AI 预估不了，所以算不出建议。${LIVE ? (canEdit(r) ? "在表格「未来 6 个月」里填上每月预估（件），就能算出建议补货量和最晚下单日。" : "要出建议，请负责人在表格「未来 6 个月」里填每月预估。") : ""}</div>`;
+  if (r.targets && Object.keys(r.targets).length){
+    h += `<h4 style="margin-top:12px">目标 vs 实际</h4><table><thead><tr><th class="l">月份</th><th>目标</th><th>实际</th><th>完成率</th></tr></thead><tbody>${Object.keys(r.targets).sort().map(m=>{const t=r.targets[m],a=r.hist[m]||0;return `<tr><td class="l">${ymLong(m)}</td><td>${n0(t)}</td><td>${n0(a)}</td><td class="${a>=t?"":"neg"}">${n0(a/t*100)}%</td></tr>`}).join("")}</tbody></table>`;
+  }
+  return h + `</div>` + settingsHtml(r) + `</div>`;
+}
+
+/* ───────── 展开明细里的「手填项」：箱规 / 备注 / 确认 / 每月人工预估对照 / 改动记录 ───────── */
+function settingsHtml(r){
+  if (!LIVE) return "";
+  const s = INPUTS.settings[r.asin] || null, ed = canEdit(r), dis = ed ? "" : "disabled";
+  const confirmed = s && s.confirmedAt;
+  let h = `<div class="setp"><h4>这个${r.by_sku?"料号":" ASIN"}的手填项${ed?"":"（只读）"}</h4>`;
+  if (!ed) h += `<div class="why">${esc(whyReadonly(r))}</div>`;
+  const dnr = dnRulesOf(r), dnWhy = dnWhyNot(r);
+  h += `<div>${(r.by_sku && r.v30 == null) ? "" : `<div class="fld"><label>日均权重</label><span>${esc(r._w ? "自定义：" + WIN.map((d,i)=>`近${d}天 ${r._w[i]??0}`).join(" · ") : "默认：" + wtText())}</span>${ed?`<button class="btn sm" data-act="w-open" data-a="${r.asin}">调整</button>`:""}</div>`}
+    ${dnWhy ? "" : `<div class="fld"><label>销量去噪</label><span>${dnr.length ? esc(dnr.length+" 段：" + dnr.map(dnRuleText).join("；")) : '<span class="z">没设置（可选）</span>'}</span><button class="btn sm" data-act="dn-open" data-a="${r.asin}">${ed ? (dnr.length ? "修改" : "设置") : "查看"}</button></div>`}
+    <div class="fld"><label>箱规</label><input type="text" class="bx" id="bx_${r.asin}" inputmode="numeric" value="${s&&s.boxOverride?s.boxOverride:""}" placeholder="${r._b.box||"缺"}" ${dis} data-enter="#bxs_${r.asin}"><span class="faint">件/箱 · 领星里是 ${r._b.box?n0(r._b.box):"缺"}；留空 = 用领星的</span>${ed?`<button class="btn sm" id="bxs_${r.asin}" data-act="box-save" data-a="${r.asin}">保存</button>`:""}</div>
+    <div class="fld"><label>备注</label><input type="text" class="nt" id="nt_${r.asin}" maxlength="200" value="${esc(s&&s.note||"")}" placeholder="比如：这款 11 月要做促销，备货多留 20%" ${dis} data-enter="#nts_${r.asin}">${ed?`<button class="btn sm" id="nts_${r.asin}" data-act="note-save" data-a="${r.asin}">保存</button>`:""}</div>
+    <div class="fld"><label>确认</label>${confirmed?`<span class="pill good">已确认</span><span class="faint">${esc((s.confirmedByName||"")+" · "+s.confirmedAt)}</span>${ed?`<button class="btn sm" data-act="unconfirm" data-a="${r.asin}">取消确认</button>`:""}`
+      : `<span class="z">还没人确认过这一行的预估</span>${ed?`<button class="btn sm pri" data-act="confirm" data-a="${r.asin}" title="表示：我看过这一行的预估（AI 的或我改过的），按它下单">确认这一行</button>`:""}`}</div></div>`;
+  /* 每月预估对照：去年同月实际 / AI / 人工 / 生效 */
+  if (r.fcEff){
+    const tot = {ai:0, eff:0};
+    const rows = FCM.map((ym,i)=>{
+      const ly = r.hist ? r.hist[(+ym.slice(0,4)-1)+ym.slice(4)] : null, man = r.man ? r.man[ym] : null, eff = r.fcEff.base[i];
+      const ai = r.fcAi ? r.fcAi.base[i] : null;          // 没有 AI 预估的行：AI 那一列写「—」
+      tot.ai += ai||0; tot.eff += eff;
+      return `<tr><td class="l">${ymLong(ym)}</td><td>${ly==null?"—":n0(ly)}</td><td>${ai==null?'<span class="z">—</span>':`${n0(ai)}<small class="faint"> ${n0(r.fcAi.low[i])}–${n0(r.fcAi.high[i])}</small>`}</td><td>${man!=null?`<b class="man">${n0(man)}</b>`:'<span class="z">—</span>'}</td><td><b>${n0(eff)}</b></td></tr>`;
+    }).join("");
+    const diff = tot.ai>0 ? Math.round((tot.eff/tot.ai-1)*100) : null;
+    h += `<div><table><thead><tr><th class="l">月份</th><th>去年同月实际</th><th>AI 预估（基准 低–高）</th><th>人工${qtip("人工值对「偏低 / 基准 / 偏高」三档一律生效；在表格「未来 6 个月」那几列的输入框里填。")}</th><th>生效（基准）</th></tr></thead><tbody>${rows}<tr><td class="l">6 个月合计</td><td></td><td>${r.fcAi?n0(tot.ai):'<span class="z">—</span>'}</td><td></td><td><b>${n0(tot.eff)}</b>${diff!=null&&r.man?` <span class="faint">比 AI ${diff>=0?"+":""}${diff}%</span>`:""}</td></tr></tbody></table></div>`;
+  }
+  /* 改动记录 */
+  const lg = LOGS[r.asin];
+  h += `<div style="grid-column:1/-1"><h4>改动记录（最近 60 条）</h4>` + (lg===undefined||lg==="loading" ? '<div class="faint">读取中…</div>'
+    : lg.err ? `<div class="neg">没读到改动记录：${esc(lg.err)}</div>`
+    : !lg.length ? '<div class="faint">还没有人改过。</div>'
+    : `<div class="logt"><table><thead><tr><th class="l">时间</th><th class="l">项</th><th class="l">旧 → 新</th><th class="l">谁</th></tr></thead><tbody>${lg.map(x=>`<tr><td class="l num">${esc(x.at)}</td><td class="l">${esc(x.field)}</td><td class="l">${esc(x.oldValue==null?"（空）":x.oldValue)} → ${esc(x.newValue==null?"（空）":x.newValue)}</td><td class="l">${esc(x.byUserName||"")}</td></tr>`).join("")}</tbody></table></div>`) + `</div>`;
+  return h + `</div>`;
+}
+function loadLog(asin){
+  if (!LIVE || LOGS[asin]!==undefined) return;
+  LOGS[asin] = "loading";
+  API.get("api/replenish/log?asin="+encodeURIComponent(asin))
+    .then(d=>{ LOGS[asin] = (d && d.items) || []; })
+    .catch(e=>{ LOGS[asin] = {err:(e && e.message) || String(e)}; })
+    .then(()=>{ if (state.open.has(asin) && state.view==="order") renderSafe(); });
+}
+
+/* ───────── 写：改一个 ASIN 的设置 / 填一个月的人工预估 / 调权重 ───────── */
+async function writeErr(e){
+  const st = e && e.status, msg = (e && e.message) || String(e);
+  if (st===409){
+    toast(msg+"（已为你刷新）");
+    try { await refreshInputs(); } catch(e2){ toast("刷新手填项也失败了："+((e2&&e2.message)||e2)); }
+  } else if (st===403) toast("没有权限："+msg);
+  else toast("没保存成功："+msg);
+}
+/* 重新读一遍手填项和「我能改哪些」（别人改过 / 管理员刚给你绑了名下）。快照本身不动 —— 要拿新快照请刷新页面。 */
+async function refreshInputs(){
+  const d = await API.get("api/replenish/board");
+  INPUTS = d.inputs || {settings:{}, manual:{}};
+  if (d.me){ ME.editable = d.me.editable; ME.roles = d.me.roles; ME.isAdmin = d.me.isAdmin; ME.isOperator = d.me.isOperator; EDITABLE = new Set(d.me.editable); }
+  DATA.inputsError = d.inputsError || "";
+  ROWS.forEach(applyOverrides);
+  Object.keys(LOGS).forEach(k=>delete LOGS[k]);
+}
+function saveSetting(r, patch, okMsg){
+  return enqueue(async () => {
+    let ok = false;
+    try {
+      const s = INPUTS.settings[r.asin];
+      const out = await API.post("api/replenish/setting", {asin:r.asin, patch, version: s ? s.version : 0});
+      INPUTS.settings[r.asin] = out; applyOverrides(r); delete LOGS[r.asin]; toast(okMsg || "已保存"); ok = true;
+    } catch(e){ await writeErr(e); }
+    renderSafe(); return ok;
+  });
+}
+function saveManual(r, ym, raw){
+  if (!r) return;
+  const t = String(raw||"").replace(/[,，\s]/g,"");
+  const had = r.man && r.man[ym]!=null ? r.man[ym] : null;
+  let qty = null;
+  if (t!==""){
+    if (!/^\d{1,7}$/.test(t)){ toast("预估要填整数（件/月），比如 12000；清空请删光"); renderSafe(); return; }
+    qty = Number(t);
+  }
+  if (qty===had){ renderSafe(); return; }
+  return enqueue(async () => {
+    const now = r.man && r.man[ym]!=null ? r.man[ym] : null;
+    if (qty===now) return;
+    try {
+      const out = await API.post("api/replenish/manual-fc", {asin:r.asin, ym, qty});
+      const m = INPUTS.manual[r.asin] || (INPUTS.manual[r.asin] = {});
+      if (out.qty==null) delete m[ym]; else m[ym] = out.qty;
+      if (!Object.keys(m).length) delete INPUTS.manual[r.asin];
+      applyOverrides(r); delete LOGS[r.asin];
+      toast(`${r.name} ${ymLong(ym)}：${out.qty==null?"人工预估已清空，回到 AI 的":"人工预估 "+n0(out.qty)+" 件"}（已保存${typing()?"；填完离开输入框，这一行就重算":"，这一行已重算"}）`);
+    } catch(e){ await writeErr(e); }
+    renderSafe();
+  });
+}
+
+/* 调日均权重的小窗 */
+function closeModal(){ $("#modal").innerHTML = ""; }
+function openWeights(r){
+  const cur = WIN.map((d,i)=> r._w ? (r._w[i] ?? 0) : (WTS[i] || 0)), vs = winEff(r);     // 这一行去噪了：窗口销量用去噪后的（和表里日均同一口径）
+  const rows = WIN.map((d,i)=>`<tr><td class="l">近 ${d} 天</td><td>${vs[i]==null?'<span class="z">—</span>':n0(vs[i])}</td><td>${vs[i]==null?'<span class="z">—</span>':n1(vs[i]/d)}</td>
+    <td><input class="wi" type="text" inputmode="decimal" data-i="${i}" value="${cur[i]}" ${vs[i]==null?"disabled title=\"这份数据里没有这个窗口\"":""}></td><td class="num" id="wp${i}"></td></tr>`).join("");
+  $("#modal").innerHTML = `<div class="mask"><div class="modal" role="dialog" aria-label="调整日均权重">
+    <h3>${esc(r.name)} · 日均权重${qtip("日均 = 各窗口「销量 ÷ 天数」按权重加权平均。\n窗口是累计的（近 14 天包含近 7 天），所以最近几天的实际份量比名义权重大。")}</h3><div class="faint num" style="font-size:12.5px">${esc(r.asin)}</div>
+    <p class="fml" style="margin:8px 0">权重不用合计 100，系统按比例折算；填 0 = 不用这个窗口。${r.dnOn ? "<br>这一行设了销量去噪，下面的「销量」是去噪后的。" : ""}</p>
+    <table class="ptable"><thead><tr><th class="l">窗口</th><th>销量</th><th>日均</th><th>权重</th><th>折算占比</th></tr></thead><tbody>${rows}</tbody></table>
+    <div class="fml" id="wsum" style="margin-top:8px"></div><div class="warnline" id="wwarn"></div>
+    <div class="mbar"><button class="btn pri" data-m="save">保存</button><button class="btn" data-m="reset" title="删掉这一行的自定义，回到全局默认 ${esc(wtText())}">恢复默认</button><button class="btn" data-m="cancel">取消</button></div></div></div>`;
+  const read = ()=> [...document.querySelectorAll("#modal input.wi")].map(el=> el.disabled ? null : el.value.trim());
+  const parse = ()=>{ const raw = read(); const nums = raw.map(x=> x===null ? null : (x==="" ? 0 : Number(x))); return {raw, nums, bad: nums.some(x=>x!==null && (!Number.isFinite(x) || x<0 || x>1000))}; };
+  const refresh = ()=>{
+    const p = parse(), w = $("#wwarn");
+    if (p.bad){ w.textContent = "权重要是 0 ~ 1000 的数字"; return; }
+    const ws = p.nums.map(x=>x||0), k = MODEL.dailyAvg(vs, ws), sw = WIN.reduce((a,d,i)=> a + (vs[i]!=null ? ws[i] : 0), 0);
+    WIN.forEach((d,i)=>{ $("#wp"+i).textContent = vs[i]!=null && sw>0 ? pct(ws[i]/sw) : "—"; });
+    w.textContent = sw>0 ? "" : "至少要有一个窗口的权重大于 0";
+    $("#wsum").innerHTML = `这样算，日均 = <b class="num">${n1(k)}</b> 件/天　<span class="faint">（现在 ${n1(r.k)}；默认权重下是 ${n1(MODEL.dailyAvg(vs, WTS))}）</span>`;
+  };
+  $("#modal").oninput = refresh; refresh();
+  $("#modal").onclick = async e=>{
+    if (e.target.classList.contains("mask")) return closeModal();
+    const b = e.target.closest("[data-m]"); if (!b) return;
+    if (b.dataset.m==="cancel") return closeModal();
+    if (b.dataset.m==="reset"){ closeModal(); if (r._w) await saveSetting(r, {weights:null}, "已恢复默认权重"); return; }
+    const p = parse(); if (p.bad) return;
+    const ws = p.nums.map(x=>x||0);
+    if (!WIN.some((d,i)=> vs[i]!=null && ws[i]>0)){ $("#wwarn").textContent = "至少要有一个有数据的窗口的权重大于 0"; return; }
+    const isDefault = WIN.every((d,i)=> (ws[i]||0) === (WTS[i]||0));
+    closeModal();
+    if (isDefault){ if (r._w) await saveSetting(r, {weights:null}, "和默认一样，已恢复默认权重"); else toast("和默认权重一样，没有改动"); return; }
+    const w = {}; ["w7","w14","w30","w60","w90"].forEach(k=>{ w[k] = null; });
+    WIN.forEach((d,i)=>{ w["w"+d] = p.nums[i]===null ? null : p.nums[i]; });
+    await saveSetting(r, {weights:w}, `${r.name}：日均权重已保存`);
+  };
+}
+/* ───────── 销量去噪小窗（领星补货建议「日销量指定日期去噪」同款：类型 / 时间段 / 去噪值 / 名称 / ＋ －）─────────
+   存进这一行的手填项（POST api/replenish/setting {denoise:[…] | null}）；服务端再校验一遍、留痕、按「名下」把门。页面当场重算。
+   只读的人（不在名下 / 普通用户 / 原型页）也能打开看规则和效果，没有输入框。 */
+const DN_MAX = 12;
+const DN_TIP = "领星补货建议里「日销量指定日期去噪 · 固定值去噪」同款：选一段日子，这段日子每天的销量按你填的数算（比如大促那几天卖爆了，填平时的日销量）。\n影响：日均(加权)（近 7~90 天窗口里落在这段的日子）、未来 6 个月 AI 预估（最近 3 个完整月里落在这段的日子），跟着影响可撑天数、建议补货、最晚下单日。\n不影响：表里「近 N 天」销量、月度实际（那是事实）；人工填的每月预估照旧优先。\n可选，不填就不去噪。";
+function openDenoise(r){
+  const why = dnWhyNot(r), ed = canEdit(r) && !why;
+  const saved = dnRulesOf(r);
+  const blank = () => ({start:"", end:"", qty:"", name:""});
+  let rs = saved.map(x => ({start:x.start, end:x.end, qty:String(x.qty), name:x.name || ""}));
+  if (ed && !rs.length) rs.push(blank());
+  const D = r.daily, dMin = D ? D.s : null, dMax = M.data_end;
+  const DRE = /^\d{4}-\d{2}-\d{2}$/;
+  /* 某段日子实际卖了多少（只算有逐日数的天）；这段之前 14 天的日均（填去噪值的参考：一般填「平时」的日销量） */
+  function actual(a, b){
+    if (!D || !DRE.test(a||"") || !DRE.test(b||"") || a > b) return null;
+    const s0 = MODEL.dayNo(D.s); let n = 0, sum = 0, unk = 0;
+    for (let o = Math.max(MODEL.dayNo(a), s0); o <= Math.min(MODEL.dayNo(b), s0 + D.v.length - 1); o++){ const x = D.v[o - s0]; if (x == null) unk++; else { n++; sum += x; } }
+    return {n, sum, unk};
+  }
+  function before14(a){
+    if (!D || !DRE.test(a||"")) return null;
+    const s0 = MODEL.dayNo(D.s), e = Math.min(MODEL.dayNo(a) - 1, s0 + D.v.length - 1); let n = 0, sum = 0;
+    for (let o = e; o > e - 14 && o >= s0; o--){ const x = D.v[o - s0]; if (x != null){ n++; sum += x; } }
+    return n ? sum / n : null;
+  }
+  function refText(x){
+    const ac = actual(x.start, x.end), b14 = before14(x.start);
+    if (!ac) return "";
+    const parts = [];
+    parts.push(ac.n ? `这段实际 ${ac.n} 天共 ${n0(ac.sum)} 件，日均 ${n1(ac.sum/ac.n)}` : "这段不在已有的逐日销量里");
+    if (ac.unk) parts.push(`${ac.unk} 天没有逐日数`);
+    if (b14 != null) parts.push(`之前 14 天日均 ${n1(b14)}`);
+    return parts.join(" · ");
+  }
+  /* 校验（和服务端同一套规则）：整行空着的不算；日期齐、开始 ≤ 结束、最长一年；去噪值 0 ~ 999999、最多两位小数；名称 ≤ 30 字；几段不能重叠；最多 DN_MAX 段 */
+  function check(list){
+    const errs = list.map(()=>new Set()), out = [];
+    list.forEach((x,i)=>{
+      const q = String(x.qty).trim();
+      if (!x.start && !x.end && !q && !x.name.trim()) return;
+      if (!DRE.test(x.start) || !DRE.test(x.end) || x.start > x.end || MODEL.dayNo(x.end) - MODEL.dayNo(x.start) > 365) errs[i].add("d");
+      if (!/^\d{1,6}(\.\d{1,2})?$/.test(q)) errs[i].add("q");
+      if (x.name.trim().length > 30) errs[i].add("n");
+      if (!errs[i].size) out.push({i, rule:{type:"fixed", start:x.start, end:x.end, qty:Number(q), name:x.name.trim()}});
+    });
+    const so = out.slice().sort((a,b)=> a.rule.start < b.rule.start ? -1 : a.rule.start > b.rule.start ? 1 : 0);
+    for (let j = 1; j < so.length; j++) if (so[j].rule.start <= so[j-1].rule.end){ errs[so[j].i].add("o"); errs[so[j-1].i].add("o"); }
+    const any = k => errs.some(e => e.has(k));
+    const msg = any("d") ? "时间段要填开始和结束日期（开始不晚于结束，最长一年）" : any("q") ? "去噪值要填日销量（件/天）：0 ~ 999999，最多两位小数"
+      : any("n") ? "名称最多 30 个字" : any("o") ? "几段时间不能重叠" : out.length > DN_MAX ? `最多 ${DN_MAX} 段` : "";
+    return {rules: out.map(x => x.rule), errs, msg};
+  }
+  function preview(rules){
+    if (!rules.length) return ed ? "不去噪：按原始销量算。" : "";
+    if (!D || !r.fc_basis) return "这份数据里还没有这一行的逐日销量（下一次每周一更新后才有），现在算不出效果；存下的规则会在有数据后自动生效。";
+    const raw = winVals(r), wobj = {};
+    WIN.forEach((d,i)=>{ wobj[d] = raw[i]; });
+    const res = MODEL.denoise(D, rules, wobj, r.fc_basis.months, r.fc_basis.last3);
+    const k2 = MODEL.dailyAvg(WIN.map(d=>res.wins[d]), wVec(r)), k1 = r.kRaw;
+    const sum6 = fc => fc.base.reduce((a,x)=>a+x, 0);
+    const f1 = sum6(MODEL.aiForecast(r.fc_basis, r.fc_basis.last3, k1)), f2 = res.info.days ? sum6(MODEL.aiForecast(r.fc_basis, res.last3, k2)) : f1;
+    let t = res.info.days
+      ? `换掉 <b>${res.info.days}</b> 天（这几天实际卖了 ${n0(res.info.actual)} 件，按去噪值算 ${n0(res.info.repl)} 件）。<br>日均(加权) <b class="num">${n1(k1)}</b> → <b class="num">${n1(k2)}</b> 件/天；未来 6 个月 AI 预估（基准）合计 <b class="num">${n0(f1)}</b> → <b class="num">${n0(f2)}</b> 件。`
+      : "这些日子都不在已有的逐日销量里（太早、或者还没到），现在不影响计算。";
+    if (res.info.unknown) t += `<br><span class="neg">有 ${res.info.unknown} 天没有逐日销量，这几天没换。</span>`;
+    if (rules.some(x => x.end > dMax)) t += `<br><span class="faint">${esc(dMax)} 以后的日子还没有销量：现在不影响，等那几天过了、每周一更新进来后自动生效。</span>`;
+    if (dMin && rules.some(x => x.start < dMin)) t += `<br><span class="faint">早于 ${esc(dMin)} 的日子不在计算范围里（日均最长看近 90 天、AI 预估看最近 3 个完整月），不影响。</span>`;
+    return t;
+  }
+  function editRow(x, i){
+    return `<tr data-i="${i}"><td><select class="dnin" title="现在只有「固定值去噪」：这段日子每天按填的件数算"><option>固定值去噪</option></select></td>
+      <td><input class="dnin d" type="date" data-f="start" value="${esc(x.start)}" aria-label="开始日期"> – <input class="dnin d" type="date" data-f="end" value="${esc(x.end)}" aria-label="结束日期"><div class="dnref" id="dnref${i}">${esc(refText(x))}</div></td>
+      <td><input class="dnin q" type="text" inputmode="decimal" autocomplete="off" data-f="qty" value="${esc(x.qty)}" placeholder="输入日销量" aria-label="去噪值（件/天）"></td>
+      <td><input class="dnin nm" type="text" maxlength="30" autocomplete="off" data-f="name" value="${esc(x.name)}" placeholder="比如：黑五网一" aria-label="名称"></td>
+      <td style="white-space:nowrap"><button class="ibtn" data-m="add" data-i="${i}" title="在下面加一段" ${rs.length>=DN_MAX?"disabled":""}>＋</button> <button class="ibtn" data-m="del" data-i="${i}" title="删掉这一段">－</button></td></tr>`;
+  }
+  const viewRow = x => `<tr><td>固定值去噪</td><td class="num">${esc(x.start)} ~ ${esc(x.end)}<div class="dnref">${esc(refText(x))}</div></td><td class="num">${esc(x.qty)}</td><td>${esc(x.name || "")}</td></tr>`;
+  function readInputs(){
+    document.querySelectorAll("#modal tr[data-i]").forEach(tr=>{
+      const x = rs[+tr.dataset.i]; if (!x) return;
+      tr.querySelectorAll("[data-f]").forEach(el=>{ x[el.dataset.f] = el.value; });
+    });
+  }
+  function refresh(){
+    const c = check(rs);
+    document.querySelectorAll("#modal tr[data-i]").forEach(tr=>{
+      const i = +tr.dataset.i, e = c.errs[i] || new Set();
+      tr.querySelectorAll("input.d").forEach(el => el.classList.toggle("bad", e.has("d") || e.has("o")));
+      const q = tr.querySelector("input.q"); if (q) q.classList.toggle("bad", e.has("q"));
+      const nm = tr.querySelector("input.nm"); if (nm) nm.classList.toggle("bad", e.has("n"));
+      const rf = $("#dnref"+i); if (rf) rf.textContent = refText(rs[i]);
+    });
+    $("#dnwarn").textContent = c.msg;
+    $("#dnpv").innerHTML = c.msg ? "" : preview(c.rules);
+  }
+  function draw(){
+    const c = check(rs);
+    const body = rs.map((x,i)=> ed ? editRow(x,i) : viewRow(x)).join("") || `<tr><td colspan="4" class="faint">没有设置去噪。</td></tr>`;
+    $("#modal").innerHTML = `<div class="mask"><div class="modal wide" role="dialog" aria-label="销量去噪">
+      <h3>${esc(r.name)} · 日销量指定日期去噪${qtip(DN_TIP)}</h3>
+      <div class="faint num" style="font-size:12.5px">${esc(r.asin)} · 逐日销量 ${dMin ? esc(dMin)+" ~ "+esc(dMax) : "这份数据里没有"}${saved.length ? " · 已存 "+saved.length+" 段" : ""}</div>
+      ${why ? `<p class="fml" style="margin-top:8px">${esc(why)}</p>` : (!ed && LIVE ? `<p class="fml" style="margin-top:8px">${esc(whyReadonly(r))}</p>` : (!LIVE ? '<p class="fml" style="margin-top:8px">原型页只能看，线上版才能设置。</p>' : ""))}
+      <div style="margin-top:10px;overflow:auto"><table class="dn"><thead><tr><th>类型</th><th>* 时间段</th><th>* 去噪值（件/天）</th><th>名称</th>${ed?"<th>操作</th>":""}</tr></thead><tbody>${body}</tbody></table></div>
+      <div class="warnline" id="dnwarn">${esc(c.msg)}</div>
+      <div class="pv" id="dnpv">${c.msg ? "" : preview(c.rules)}</div>
+      <div class="mbar">${ed ? `<button class="btn pri" data-m="save">保存</button>${saved.length ? '<button class="btn" data-m="clear" title="删掉这一行全部去噪规则，回到按原始销量算">全部清除</button>' : ""}` : ""}<button class="btn" data-m="cancel">${ed ? "取消" : "关闭"}</button></div></div></div>`;
+  }
+  draw();
+  $("#modal").oninput = ()=>{ if (!ed) return; readInputs(); refresh(); };
+  $("#modal").onclick = async e=>{
+    if (e.target.classList.contains("mask")) return closeModal();
+    const b = e.target.closest("[data-m]"); if (!b) return;
+    const m = b.dataset.m;
+    if (m==="cancel") return closeModal();
+    if (!ed) return;
+    if (m==="add"){ readInputs(); if (rs.length < DN_MAX){ rs.splice(+b.dataset.i + 1, 0, blank()); draw(); } return; }
+    if (m==="del"){ readInputs(); rs.splice(+b.dataset.i, 1); if (!rs.length) rs.push(blank()); draw(); return; }
+    if (m==="clear"){ closeModal(); await saveSetting(r, {denoise:null}, `${r.name}：销量去噪已清除，回到按原始销量算`); return; }
+    if (m==="save"){
+      readInputs();
+      const c = check(rs);
+      if (c.msg){ refresh(); return; }
+      const norm = xs => JSON.stringify(xs.map(x => ({type:"fixed", start:x.start, end:x.end, qty:Number(x.qty), name:x.name || ""})));
+      closeModal();
+      if (norm(c.rules) === norm(saved)){ toast("没有改动"); return; }
+      await saveSetting(r, {denoise: c.rules.length ? c.rules : null}, `${r.name}：销量去噪已保存（${c.rules.length} 段），这一行已重算`);
+    }
+  };
+}
+/* 表格里 / 明细里所有带 data-act 的小按钮 */
+function onAct(el){
+  const a = el.dataset.act, r = ROWS.find(x=>x.asin===el.dataset.a);
+  if (!r) return;
+  /* 这两个人人都能点开看（只读的人看到的去噪小窗不给改，真正的锁在服务端） */
+  if (a==="ship-open") return openShip(r);
+  if (a==="dn-open") return openDenoise(r);
+  if (!LIVE || !canEdit(r)) return;
+  if (a==="w-open") return openWeights(r);
+  if (a==="confirm") return saveSetting(r, {confirmed:true}, `${r.name}：已确认`);
+  if (a==="unconfirm") return saveSetting(r, {confirmed:false}, `${r.name}：已取消确认`);
+  if (a==="note-save"){ const v = ($("#nt_"+r.asin)||{}).value; return saveSetting(r, {note: (v||"").trim()===""?null:v}, `${r.name}：备注已保存`); }
+  if (a==="box-save"){
+    const t = String(($("#bx_"+r.asin)||{}).value||"").replace(/[,，\s]/g,"");
+    if (t!=="" && !/^\d{1,6}$/.test(t)){ toast("箱规要填整数（件/箱）；想用领星的请留空"); return; }
+    return saveSetting(r, {boxOverride: t===""?null:Number(t)}, `${r.name}：箱规${t===""?"回到领星的值":" "+t+" 件/箱"}（已保存，这一行已重算）`);
+  }
+}
+function chartSeries(r){
+  const pts = [];
+  const hist = r.hist || {};
+  const ms = M.months.filter(m=>m<M.cur_ym).slice(-24);
+  if (!r.by_sku){
+    ms.forEach(m=>pts.push({m, a:hist[m]||0}));
+    pts.push({m:M.cur_ym, a:r.oct_sold, part:true, est:r.oct_est});
+  } else if (r.v30 != null){   // 按料号的行：VC 只拉了近几个月 —— 只画拉到的月份，更早的没拉，不画成「卖了 0」
+    ms.filter(m=>m in hist).forEach(m=>pts.push({m, a:hist[m]}));
+    pts.push({m:M.cur_ym, a:r.oct_sold, part:true, est:r.oct_est});
+  }
+  if (r.fcEff) FCM.forEach((m,i)=>pts.push({m, lo:r.fcEff.low[i], b:r.fcEff.base[i], hi:r.fcEff.high[i]}));
+  return pts;
+}
+function initChart(el){
+  const pts = JSON.parse(el.dataset.series); if (!pts.length) return;
+  const W=560,H=210,L=44,R=10,T=10,B=26; const iw=W-L-R, ih=H-T-B;
+  let max = 0; pts.forEach(p=>{ max=Math.max(max,p.a||0,p.hi||0,p.est||0); }); max = Math.max(max,1);
+  const nice = v=>{ const e=Math.pow(10,Math.floor(Math.log10(v))); const f=v/e; return (f<=1?1:f<=2?2:f<=5?5:10)*e; };
+  const top = nice(max*1.08);
+  const x = i => L + (pts.length===1?0:i*iw/(pts.length-1)), y = v => T + ih - v/top*ih;
+  const act = pts.map((p,i)=>p.a!=null&&!p.part?[i,p.a]:null).filter(Boolean);
+  const fc = pts.map((p,i)=>p.b!=null?[i,p]:null).filter(Boolean);
+  const octI = pts.findIndex(p=>p.part);
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="销量曲线">`;
+  for (let k=0;k<=4;k++){ const v=top*k/4; s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="10.5" fill="var(--faint)">${v>=1000?(v/1000)+"k":v}</text>`; }
+  pts.forEach((p,i)=>{ if (i%3===0 || i===pts.length-1) s+=`<text x="${x(i)}" y="${H-8}" text-anchor="${i===pts.length-1?"end":"middle"}" font-size="10.5" fill="var(--faint)">${p.m.slice(2).replace("-","/")}</text>`; });
+  if (fc.length){
+    const up = fc.map(([i,p])=>`${x(i)},${y(p.hi)}`), dn = fc.slice().reverse().map(([i,p])=>`${x(i)},${y(p.lo)}`);
+    s+=`<polygon points="${up.concat(dn).join(" ")}" fill="var(--accbg)"/>`;
+    const start = octI>=0 ? [`${x(octI)},${y(pts[octI].est)}`] : [];
+    s+=`<polyline points="${start.concat(fc.map(([i,p])=>`${x(i)},${y(p.b)}`)).join(" ")}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  }
+  if (act.length) s+=`<polyline points="${act.map(([i,v])=>`${x(i)},${y(v)}`).join(" ")}" fill="none" stroke="var(--acc)" stroke-width="2"/>`;
+  if (octI>=0){ const p=pts[octI]; s+=`<circle cx="${x(octI)}" cy="${y(p.a)}" r="3.5" fill="var(--bg1)" stroke="var(--acc)" stroke-width="2"/><line x1="${x(octI)}" x2="${x(octI)}" y1="${T}" y2="${T+ih}" stroke="var(--faint)" stroke-dasharray="3 3"/>`; }
+  s += `<line id="hv" x1="0" x2="0" y1="${T}" y2="${T+ih}" stroke="var(--line2)" style="display:none"/></svg><div class="ctip"></div>`;
+  el.innerHTML = s;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".ctip"), hv = el.querySelector("#hv");
+  svg.onmousemove = ev=>{
+    const rc = svg.getBoundingClientRect(); const px = (ev.clientX-rc.left)/rc.width*W;
+    let best=0,bd=1e9; pts.forEach((p,i)=>{ const d=Math.abs(x(i)-px); if(d<bd){bd=d;best=i;} });
+    const p=pts[best]; hv.setAttribute("x1",x(best)); hv.setAttribute("x2",x(best)); hv.style.display="block";
+    let t = `<b>${ymLong(p.m)}</b> `;
+    if (p.part) t += `已售 ${n0(p.a)}（1–${M.cur_day} 日）· 预计全月 ${n0(p.est)}`;
+    else if (p.b!=null) t += `预估 ${n0(p.b)}（${n0(p.lo)}–${n0(p.hi)}）`;
+    else t += `实际 ${n0(p.a)}`;
+    tip.innerHTML = t; tip.style.display="block";
+    tip.style.left = Math.min(rc.width-210, Math.max(0, x(best)/W*rc.width+10))+"px"; tip.style.top = "6px";
+  };
+  svg.onmouseleave = ()=>{ tip.style.display="none"; hv.style.display="none"; };
+}
+
+/* ───────── 月度滚动 ───────── */
+function renderMonth(){
+  /* 备货中的行，填了人工预估才算进来；按料号的行不进（它们没有销量历史：加进来只有预估、没有实际，会把这个人的「实际 → 预估」曲线拉出一个断崖） */
+  const rows = planRows().filter(r=>!r.by_sku && (state.person===PERSON_ALL||r.owner===state.person));
+  const past = M.months.filter(m=>m<M.cur_ym).slice(-12);
+  const owners = [...new Set(rows.map(r=>r.owner))].sort((a,b)=>(a==="未分配")-(b==="未分配")|| a.localeCompare(b));
+  const sum = (rs,f)=>rs.reduce((a,r)=>a+f(r),0);
+  const cellA = (rs,m)=>sum(rs,r=>r.hist[m]||0);
+  const cellF = (rs,i)=>({b:sum(rs,r=>r.fcEff?r.fcEff.base[i]:0), lo:sum(rs,r=>r.fcEff?r.fcEff.low[i]:0), hi:sum(rs,r=>r.fcEff?r.fcEff.high[i]:0)});
+  const octS = rs=>sum(rs,r=>r.oct_sold), octE = rs=>sum(rs,r=>r.oct_est);
+  const head = `<tr><th class="l">${state.person===PERSON_ALL?"负责人":"ASIN"}</th>${past.map(m=>`<th>${ymLong(m)}</th>`).join("")}<th>${+M.cur_ym.slice(5)} 月<small style="display:block;font-weight:400">已售 / 预计</small></th>${FCM.map(m=>`<th class="fc">${ymLong(m)}<small style="display:block;font-weight:400">预估</small></th>`).join("")}</tr>`;
+  const line = (label,rs,cls,key)=>`<tr class="${cls}" ${key?`data-p="${esc(key)}"`:""}><td class="l">${label}</td>${past.map(m=>`<td>${n0(cellA(rs,m))}</td>`).join("")}<td>${n0(octS(rs))}<small>${n0(octE(rs))}</small></td>${FCM.map((m,i)=>{const c=cellF(rs,i);return `<td class="fc">${n0(c.b)}<small>${n0(c.lo)}–${n0(c.hi)}</small></td>`}).join("")}</tr>`;
+  let h = `<div class="sec" style="margin-top:0"><div class="sh"><h2>月度滚动 · 人 × 月${qtip("过去 12 个月实际 + 本月 + 未来 6 个月预估（每月 1 号往后滚一格）\n点人展开到 ASIN\n区间是各 ASIN 区间直接相加")}</h2>${hasSku()?'<span class="note">按料号的货没有销量历史，不算在这里</span>':""}</div>`;
+  h += `<div class="twrap" style="max-height:none"><table class="mt"><thead>${state.person===PERSON_ALL?head:head.replace("负责人","ASIN")}</thead><tbody>`;
+  if (state.person===PERSON_ALL){
+    owners.forEach(o=>{
+      const rs = rows.filter(r=>r.owner===o); const open = state.mOpen.has(o);
+      h += line(`${open?"▾":"▸"} ${esc(o)} <span class="faint">${rs.length}</span>`, rs, "p", o);
+      if (open) rs.sort((a,b)=>b.k-a.k).forEach(r=> h += line(`<span class="nmw">${thumb(r,"sm")}${esc(r.name)} <span class="faint num">${esc(r.asin)}</span></span>`, [r], "a"));
+    });
+    h += line("合计", rows, "tot");
+  } else {
+    rows.sort((a,b)=>b.k-a.k).forEach(r=> h += line(`<span class="nmw">${thumb(r,"sm")}${esc(r.name)} <span class="faint num">${esc(r.asin)}</span></span>`, [r], "a"));
+    h += line("合计", rows, "tot");
+  }
+  h += `</tbody></table></div>`;
+  h += `<div class="two sec"><div class="panel card"><h3>${state.person===PERSON_ALL?"全部":esc(state.person)} · 近 24 个月 + 未来 6 个月</h3><div class="chartbox" id="mchart"></div><div class="legend"><span><i></i>实际</span><span><i class="d"></i>预估（基准）</span><span><i class="b"></i>预估区间</span><span>竖线 = 本月（${+M.cur_ym.slice(5)} 月只到 ${M.cur_day} 日，空心点是已售，虚线起点是预计全月）</span></div></div>`;
+  h += `<div class="panel card"><h3>目标 vs 实际</h3>${targetHtml(rows)}</div></div></div>`;
+  $("#view").innerHTML = h;
+  const ms = M.months.filter(m=>m<M.cur_ym).slice(-24);
+  const pts = ms.map(m=>({m,a:cellA(rows,m)}));
+  pts.push({m:M.cur_ym,a:octS(rows),part:true,est:octE(rows)});
+  FCM.forEach((m,i)=>{const c=cellF(rows,i); pts.push({m,lo:c.lo,b:c.b,hi:c.hi});});
+  const el = $("#mchart"); el.dataset.series = JSON.stringify(pts); initChart(el);
+  $("#view").onclick = e=>{ const tr=e.target.closest("tr.p"); if(!tr) return; const o=tr.dataset.p; state.mOpen.has(o)?state.mOpen.delete(o):state.mOpen.add(o); render(); };
+}
+function targetHtml(rows){
+  const withT = rows.filter(r=>r.targets && Object.keys(r.targets).length);
+  if (!withT.length) return `<div class="empty" style="padding:10px 0;text-align:left">${DATA.board==="electrical"?"电工的月度目标表还没接进来（D10：目标后续增加）。":"这个范围里没有设目标的 ASIN。"}接进来后，这里按人 × 月显示「目标 / 实际 / 完成率」。</div>`;
+  const ms = [...new Set(withT.flatMap(r=>Object.keys(r.targets)))].sort();
+  let h = `<table class="ptable"><thead><tr><th class="l">ASIN</th>${ms.map(m=>`<th>${ymLong(m)}<br>目标 / 实际</th>`).join("")}</tr></thead><tbody>`;
+  withT.forEach(r=>{ h += `<tr><td class="l">${esc(r.name)}<div class="faint num" style="font-size:11.5px">${esc(r.asin)} · ${esc(r.owner)}</div></td>${ms.map(m=>{const t=r.targets[m],a=r.hist[m]||0; return t==null?`<td class="faint">—</td>`:`<td>${n0(t)} / <span class="${a>=t?"":"neg"}">${n0(a)}</span><small class="faint" style="display:block;font-size:11px">${n0(a/t*100)}%</small></td>`;}).join("")}</tr>`; });
+  return h + `</tbody></table><p class="faint" style="font-size:12.5px;margin-top:6px">目标来自月度目标表，目前只设了这几个 ASIN 的 2026-07~09。</p>`;
+}
+
+/* ───────── 参数与口径 ───────── */
+function renderParam(){
+  const bt = M.backtest[DATA.board];
+  const origins = ["2025-12","2026-01","2026-02","2026-03"];
+  const w = o => o && o.wape!=null ? Math.round(o.wape*100)+"%" : "—";
+  const names = {"平推":"平推（近 3 个月加权月均）","品类季节":"品类季节法（去年同月 ÷ 去年同期）","混合":"两者平均"};
+  let h = `<div class="two" style="margin-top:0"><div style="display:flex;flex-direction:column;gap:16px">`;
+  h += `<div class="panel card"><h3>口径与公式${qtip("计算脚本出 AI 预估和预算好的结果；页面里另有一份同样的补货公式，只在你改了权重 / 设了销量去噪 / 填了人工预估 / 改了箱规的那几行上当场重算，两份用同一批数据对过")}</h3><p class="fml">
+    <b>日均销量(加权)</b> = Σ 权重×(近N天销量÷N) ÷ Σ 权重，N = 7 / 14 / 30 / 60 / 90。全局默认权重：<b>${wtText()}</b>（权重不要求合计 100，按比例折算；近 60 / 90 天默认权重是 0，只展示、不参与计算；窗口是累计的，近 14 天包含近 7 天）。<b>${LIVE?"每个 ASIN 可以单独调：点表里「日均(加权)」的数字（改过的带 ✎），改完当场重算。":"每个 ASIN 单独调权重只在线上版开放。"}</b>AI 月预估用的「近 3 个月加权月均」是另一套<u>月份</u>权重，不跟着这里走<br>
+    <b>在库</b> = FBA 可售 + 预留 + 待调仓（领星「预留」= 待发货 + 调仓中，「待调仓」单列；合起来正好是领星自己说的「FBA可售」）　<b>在途</b> = 实际在途（领星「FBA在途」，<u>不含「计划入库」</u>：那是还没发出的货）　<b>总在手</b> = 在库 + 在途（采购未交付不算进去，另列）<br>
+    <b>在库可撑</b> = 在库 ÷ 日均　<b>总可撑</b> = 总在手 ÷ 日均<br>
+    <b>前置期</b> = 采购交期 + 头程；<b>要备够</b> = 前置期 + 安全 ${M.safety} 天 + 到仓后能卖 ${M.cover} 天<br>
+    <b>建议补货量</b> = 要备够的这段时间<u>预估要卖的件数</u> − 现有供给，再按箱规向上取整；<b>现有供给</b> = 总在手 + 采购待到货（未逾期，按销量占比分摊）；<u>默认不含本地仓、海外仓</u>（只看 FBA），表头「供给口径」的药丸勾了才算进去<br>
+    <b>最晚下单日</b> = 现有供给撑到的那天 − 前置期 − 安全 ${M.safety} 天；已经过了就写「立即」</p>
+    <p class="fml" style="margin-top:8px"><b>跟 Excel 不一样的地方：</b>① 销量窗口用领星原生的 7 / 14 / 30（另加 60 / 90 天），14 天除以 14（Excel 把 14 天当 15 天除，日均偏低约 2%）；② 补货不再用「日均 × 固定天数」，改用逐月预估曲线；③ 加了采购待到货（逾期单独标）；本地仓 / 海外仓做成可勾选的供给口径（默认不算，Excel 本来也没算）；另加在库库龄；④ 安全天数统一 ${M.safety} 天，级别只影响「清仓不补」；⑤ 状态词仍是紧急补货 / 建议补货 / 在途覆盖 / 充足，但「紧急」改按最晚下单日判（要补、且最晚下单日在 7 天内或已晚），不再只看在库能撑几天；另加了「断货中」「有库存无销量」「在途·未开售」。</p>
+    <p class="fml" style="margin-top:8px"><b>状态怎么判：</b>清仓级别 → 清仓不补；可售为 0 且近 30 天有销量 → 断货中；有库存没销量 → 有库存无销量；要补且最晚下单日 ≤ 7 天 → 紧急补货；要补 → 建议补货；不用补但在库撑不到新货到 → 在途覆盖（靠在途撑着）；其余 → 充足。<br><b>没有销量的行（新品没卖过 / 备货中）</b>：AI 没法预估，没人填预估时只标「有库存无销量」「在途·未开售」「备货中」，不出建议；运营填了每月人工预估（没填的月份按 0），就按填的数出建议补货量和最晚下单日，状态也按上面的规则判。<b>按料号的行</b>（货在海外仓、不挂 ASIN）同理，没人填预估时状态是「待填预估」。${LIVE?"":"（原型页不开放填写）"}</p></div>`;
+  h += `<div class="panel card"><h3>运输方式与前置期</h3><table class="ptable"><thead><tr><th class="l">运输方式</th><th>头程(天)</th><th class="l">说明</th></tr></thead><tbody>${Object.entries(TD).map(([k,v])=>`<tr><td class="l">${k}</td><td>${v}</td><td class="l faint">${k==="快船"?"默认，没有特殊情况都走它":k==="空运"?"加急时在表里把这一行改成空运":"一般不走"}</td></tr>`).join("")}</tbody></table>
+    <p class="faint" style="font-size:12.5px;margin-top:6px">采购交期：用领星里每个 SKU 自己填的（多数是 35 天），缺的按 ${M.default_lead} 天、并在表里标「缺，按 40」。箱规同样取领星「产品详情」，缺的标红。</p></div>`;
+  h += `<div class="panel card"><h3>预测方法与回测成绩单</h3>`;
+  if (DATA.board==="electrical"){
+    h += `<p class="fml">每个 ASIN 的月预估：先算它<b>近 3 个月加权月均</b>（最近一个月 ${MW[0]}、前一个 ${MW[1]}、再前 ${MW[2]}；这是「月份」权重，和上面日均销量的「窗口」权重是两套，改窗口权重不会动它）当「平推」；再算<b>平推 × 品类季节系数</b>。两者的低 / 高值当区间，基准取两者平均。季节系数 = 品类去年同月 ÷ 品类去年同期近 3 个月月均。</p>
+      <table class="ptable" style="margin-top:8px"><thead><tr><th class="l">月份</th>${FCM.map(m=>`<th>${ymLabel(m)}</th>`).join("")}</tr></thead><tbody><tr><td class="l">季节系数</td>${FCM.map(m=>`<td>${M.season_factors.electrical[m]==null?"—":M.season_factors.electrical[m]+"×"}</td>`).join("")}</tr></tbody></table>
+      <p class="faint" style="font-size:12.5px;margin-top:4px">去年同期近 3 个月品类月均 ${n0(M.season_base_ly.electrical)} 件。预测期里系数最大的是 ${(()=>{const e=FCM.map(m=>[m,M.season_factors.electrical[m]||0]).sort((a,b)=>b[1]-a[1])[0];return ymLabel(e[0])+" 的 "+e[1]+" 倍"})()}，是全年最要紧的一刀；但只有 2024、2025 两个旺季可参照，而且去年也在爬坡 —— 所以不直接用季节法，给区间。</p>`;
+  } else {
+    h += `<p class="fml">门锁<b>不用季节法</b>：只有一个冬天的数据（2025 年），而且那一年正在爬坡，回测里季节法误差 113%–358%，比平推还差。现在是<b>平推</b>：基准 = 近 3 个月加权月均（月份权重 ${MW[0]}/${MW[1]}/${MW[2]}），区间 = 近 3 个月最低 ~ 最高。攒满一个完整年再升级。</p>`;
+  }
+  h += `<p class="fml" style="margin:10px 0 4px">回测：站在过去某个月，用当时的数据预测之后 6 个月，对照真实销量。误差 = Σ|预测−实际| ÷ Σ实际，越小越准（${M.cat_asin_n[DATA.board]} 个 ASIN 的范围，只算有 6 个月以上销量的）。</p>
+    <table class="ptable"><thead><tr><th class="l">方法 \\ 起点</th>${origins.map(o=>`<th>${o}</th>`).join("")}</tr></thead><tbody>${["平推","品类季节","混合"].map(k=>`<tr><td class="l">${names[k]}${(DATA.board==="electrical"&&k==="混合")||(DATA.board==="lock"&&k==="平推")?' <span class="pill acc" style="margin-left:4px">采用</span>':""}</td>${origins.map(o=>`<td>${w(bt[k][o])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+    <p class="faint" style="font-size:12.5px;margin-top:6px">起点早的几列差，是因为那时才有 1 年多历史；最近一列最接近今天的情况。把握「中」= 电工、有销量 ≥ 12 个月；其余一律「低」。<b>不会有「高」</b>：只有 24 个月历史，不敢给。</p></div>`;
+  h += `</div><div style="display:flex;flex-direction:column;gap:16px">`;
+  h += `<div class="panel card"><h3>数据来源与时间</h3><dl class="kv">
+    <dt>销量（近 7/14/30/60/90 天、月度）</dt><dd class="t">领星「业务报告」销量，六家店（含两家废弃店）每次现拉，窗口截止到取数前一天（同一接口历史深度到 2024-10）。7 / 14 / 30 天逐 ASIN 与领星 Listing 自带销量对过：差不到 0.3%；60 / 90 天领星 Listing 里没有对应字段，核查时检查「窗口越长数不会越小」并与虾落地的逐日 CSV 对过（见数据核查报告 §4）</dd>
+    <dt>在库库龄</dt><dd class="t">领星 FBA 库存回包里自带的库龄字段（亚马逊「库存健康报表」口径），分 0–30 / 31–60 / 61–90 / 91–180 / 180 天以上五档；同店同 FNSKU 只算一份。<b>与「在库」合计不完全相等</b>（不同报表、取数时点不同），只当货龄结构参考</dd>
+    <dt>负责人 / SKU / FBA 库存</dt><dd class="t">领星 Listing（负责人，只认没删除的行）+ FBA 库存逐行（同店同 FNSKU 的多个 MSKU 只算一份）。库存口径逐店逐 ASIN 与领星自己汇总的「FBA可售 / FBA在途」对过，全部对得上</dd>
+    <dt>采购待到货</dt><dd class="t">领星「采购单-待到货」，行级预计到货日；只到 SKU，不属于任何 ASIN</dd>
+    <dt>箱规 / 交期 / 产品状态</dt><dd class="t">领星「产品管理-产品详情」</dd>
+    <dt>本地仓 / 海外仓</dt><dd class="t">领星「仓库库存明细」按本地 SKU 汇总：本地仓 = 可用 + 锁定的好货，海外仓 = 可用；同 SKU 多个 ASIN 共用时按近 30 天销量分摊。<b>还没跟仓库实物核对过</b></dd>
+    <dt>逐日销量（销量去噪用）</dt><dd class="t">${M.daily_range ? `${esc(M.daily_range[0])} ~ ${esc(M.daily_range[1])}，${esc(M.daily_src||"")}；同一个领星「业务报告」口径，只算在营 4 家店。${(M.daily_missing||[]).length ? `<span class="neg">有 ${M.daily_missing.length} 天没有逐日数（${esc(M.daily_missing.slice(0,5).join("、"))}${M.daily_missing.length>5?" …":""}），这几天不会被去噪。</span>` : "范围内每天都有。"}` : "这份数据里还没有（下一次每周一更新后才有）"}</dd>
+    <dt>FBA 在途货件</dt><dd class="t">${M.ship_ok === undefined ? "这份数据里还没有（下一次每周一更新后才有）" : M.ship_ok ? `领星「FBA → FBA货件」里还没签收完的货件（已发货 / 运输中 / 已送达 / 已登记 / 接收中），每批的送达时段 = 货件详情「配送服务」里那个时间；在途件数 = 申报量 − 已签收量。按 MSKU 挂到 ASIN${M.ship_unmapped ? `；另有 ${n0(M.ship_unmapped)} 件挂不到看板上的 ASIN` : ""}。只展示，不改补货计算` : '<span class="neg">这一轮没拉到，看不到各批的送达时段</span>'}</dd>
+    <dt>销量截止</dt><dd>${esc(M.data_end)}（昨天）</dd><dt>领星取数</dt><dd>${esc(M.pull_time)}</dd></dl></div>`;
+  h += `<div class="panel card"><h3>范围规则</h3><ul class="tight">
+    <li><b>补货表</b>：FBA 有货（可售+预留+待调仓+在途 &gt; 0）的 ASIN，不管有没有销量、什么状态；加上「可售 = 0 但近 30 天有销量」的（断货中，最该补）。</li>
+    <li><b>备货中</b>：FBA 还没有货、但采购在路上或货在本地仓 / 海外仓的，另放一栏（列和补货表一样）。AI 没法预估它们，运营在「未来 6 个月」里填了每月预估，才会出建议补货量和最晚下单日；没填就只列货。</li>
+    <li><b>按料号</b>：货主要放在海外仓、美国 Listing 上没有或对不上的（现在是电工组郭超慧的 7 个），不按 ASIN、直接按料号（领星本地 SKU）列在补货表里，行上标「按料号」，名单由工程维护。库存取领星「仓库库存明细」（全仓明细口径）：在库 = 海外仓可用，在途 = 海外仓在途，不可售 = 海外仓次品；<u>海外仓的货一直算进供给</u>（它们没有 FBA）。本地仓「深圳市极皓智能科技有限公司」是工厂库存，也一直算进供给。销量取 <u>VC 发货销量</u>（各 VC 店、各 ASIN 按 VC 里的料号配对加起来，窗口截到 VC 报表最新一天，比今天晚约 6 天）；AI 预估按 VC 日均平推、把握低（只拉了近 3 个多月，不按淡旺季）；还没开卖、VC 没配对的料号按 0。不进月度滚动（VC 只拉了近几个月，放进去会拉出断崖）。</li>
+    <li><b>废弃店遗留</b>：Hxray / DemoHomeOfficial 的遗留库存，折叠只读。</li>
+    <li><b>不上看板</b>：3 个只剩 1 件预留的老货（P2-1-02 / P2-1-01 / WP9-1-01，DemoHomeOfficial），你说不用管。</li>
+    <li><b>没写负责人的</b>：KD10SE2-1-02 / KH20-1-02 ×2 → 苏青，KD30B-1-02 → 许然（你 10-13 认领）。</li></ul></div>`;
+  h += `<div class="panel card"><h3>还没做、也没法在这个初稿里做的</h3><ul class="tight">
+    <li><b>断货月份没有降权</b>：历史上哪个月断了货，要有当时的库存快照才知道，我们没有；断货中的 ASIN 只是标「把握低」。</li>
+    <li><b>大促日历没录入</b>：电工 11 月的预估里已经含去年黑五网一的效果；门锁没有可参照的，运营需要补自己的促销安排（真实版有「覆盖」栏）。</li>
+    <li><b>采购逾期的货没算进供给</b>：到货日过了仍未到，当作不可靠。如果你们认为迟早会到，告诉我改成要算。</li>
+    <li><b>本地仓 / 海外仓分摊</b>：同 SKU 多 ASIN 共用时按近 30 天销量分，没有更细的口径。一个 ASIN 挂了多个本地 SKU 的（表里标「多个本地SKU」），箱规取多数、交期取最长，请运营核。</li>
+    <li><b>手填项怎么存</b>：${LIVE?"级别 / 运输 / 箱规 / 日均权重 / 备注 / 确认 / 每月人工预估都存在应用库里，和每周自动灌的快照分开存，周更不会冲掉；每次改动留痕（谁、什么时候、旧值 → 新值），在展开明细的「改动记录」里看。":"原型页不存任何东西；线上版会存库并留痕。"}</li>
+    <li><b>谁能改</b>：「运营」只能改<u>自己名下</u>（领星里负责人 = 绑定到你账号的那个姓名）的 ASIN，「管理员」能改全部；没有角色的人只能看。名下没有负责人的 ASIN，只有管理员能改。</li>
+    <li><b>「确认」是手动的</b>：填了人工预估<u>不会</u>自动算「已确认」，需要点「确认这一行」；改过之后之前的确认也不会自动作废，请自己再确认一次。</li>
+    <li><b>人工预估只有未来 6 个月</b>：每月 1 号窗口往后滚一格，已经过去的月份里填过的数据留在库里但不再参与计算。</li>
+    <li><b>没有 AI 预估的行</b>：新品没卖过、备货中的行，格子下面标「无 AI」，全靠运营填；没填的月份按 0 算（不是沿用上一个月，也不是 AI 的数）。本月余下的天数用近期日均，新品没有日均就按 0。</li>
+    <li><b>销量去噪</b>（可选）：在「去噪」那一列给某个 ASIN 指定「某段日子的日销量按 X 件/天算」（领星「日销量指定日期去噪 · 固定值去噪」同款）。去噪后的销量只用来算日均(加权) 和 AI 未来 6 个月预估（及由此算出的可撑天数、建议补货、最晚下单日）；表里「近 N 天」几列、月度实际、目标完成率照旧用原始销量。几段不能重叠；逐日销量之外的日子（早于 ${esc((M.daily_range||["—"])[0])}、或还没到）不影响，等那几天的数进来后自动生效。按料号的行（VC 销量）暂不支持。</li>
+    <li><b>在途货件只展示</b>：送达时段不进补货公式 —— 补货仍按「在途的货都会到」算；货件表里标「到之前可能断货」= 在库按日均撑不到那批的最早送达日，要不要加急由运营判断。</li></ul></div>`;
+  h += `<div class="panel card"><h3>${LIVE?"改动记录":"本页内的修改记录"}</h3>${LIVE?`<div class="faint">每个 ASIN 的改动记录（谁、什么时候、旧值 → 新值）在「补货总览」里点开那一行，明细最下面。</div>`:state.log.length?`<table class="ptable"><thead><tr><th class="l">时间</th><th class="l">ASIN</th><th class="l">项</th><th>旧 → 新</th></tr></thead><tbody>${state.log.map(x=>`<tr><td class="l num">${x.ts}</td><td class="l">${esc(x.name)}<div class="faint num" style="font-size:11.5px">${esc(x.asin)}</div></td><td class="l">${esc(x.field)}</td><td>${esc(x.o)} → ${esc(x.n)}</td></tr>`).join("")}</tbody></table>`:`<div class="faint">还没改过。去「补货总览」把某一行的运输方式改成空运试试。</div>`}</div>`;
+  h += `</div></div>`;
+  $("#view").innerHTML = h;
+  $("#view").onclick = null;
+}
+
+/* ───────── 导出 ───────── */
+function exportCsv(){
+  /* 补货表当前页签 + 当前筛选；再加上「备货中」里已经填了人工预估的行（它们有建议补货量，采购要用） */
+  const rs = visibleMain().concat(ROWS.filter(r => r.staging && hasMan(r) && (state.person===PERSON_ALL || r.owner===state.person)));
+  const head = ["Listing负责人","店铺","ASIN","品名","SKU","SKU级别","近7天销量","近14天销量","近30天销量","近60天销量","近90天销量","日均销量(加权)","FBA在库库存","FBA在途库存",...AGEL.map(t=>"库龄"+t.replace(/ /g,"")),"采购待到货(未逾期)","采购逾期未到","本地仓","海外仓","在库可支撑天数","总可支撑天数","采购交期(天)","运输方式","头程天数(天)","箱规(件/箱)","补货状态","建议补货量","最晚下单日","预测按","供给口径",...FCM.map(ymLabel),"预测把握","人工预估的月份","权重是否改过","库存列口径","销量来源","日均(去噪前)","销量去噪","FBA在途货件(送达时段·在途件数)"];
+  const q = v => { const s = v==null?"":String(v); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const lines = [head.map(q).join(",")];
+  rs.forEach(r=>{
+    const p = planOf(r), o = orderInfo(r), qi = qtyInfo(r);
+    lines.push([r.owner,r.stores.join("/"),r.by_sku?"":r.asin,r.name,r.skus.join("/"),r.level,r.v7,r.v14,r.v30,r.v60==null?"":r.v60,r.v90==null?"":r.v90,r.k,nHand(r),r.inb,...AGEL.map((t,i)=>r.age?r.age[i]:""),r.po_norm,r.po_over,r.local,r.oversea,r.r_days,r.t_days,r.lead,r.transport,TD[r.transport],r.box||"",status(r),p?p.qty:"",o.txt==="—"?"":(o.now?"立即":o.txt),SCN[state.scenario],supTextOf(r),...FCM.map((m,i)=>r.fcEff?Math.round(r.fcEff.base[i]):""),r.conf,r.man?Object.keys(r.man).sort().join("/"):"",r._w?"是":"",r.by_sku?"海外仓（按料号：在库 / 在途 / 不可售都是海外仓的；本地仓 = 工厂库存，计入供给）":"FBA",r.by_sku?(r.sales_end?"VC 发货销量，截至 "+r.sales_end:"VC 没拉到"):"美国店业务报告",r.dnOn?Math.round(r.kRaw*100)/100:"",dnRulesOf(r).map(dnRuleText).join("；"),(r.ship||[]).map(x=>(x.d0?x.d0+"~"+x.d1:"未定")+" "+x.n+"件 "+x.id).join("；")].map(q).join(","));
+  });
+  /* 料号是 18 位数字：Excel 直接打开会变成科学计数法丢位，所以前面加 \t 让它按文字显示（按料号的行的 SKU 列） */
+  const blob = new Blob(["﻿"+lines.map(l=>l.replace(/(^|,)(\d{15,})(?=,|$)/g, "$1\t$2")).join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = `销量与补货_${DATA.board_label}_${state.person===PERSON_ALL?"全部":state.person}_${M.today}.csv`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  toast(`已导出 ${rs.length} 行（当前页签 + 当前筛选）`);
+}
+
+/* ───────── 主渲染 / 主题 ───────── */
+function render(reset){
+  RENDER_PENDING = false;
+  /* 整页重画会把表格的滚动位置归零：在第 40 行改了个数，表格却跳回第 1 行，没法用。重画前后记住 / 还原它；
+     换人页签 / 换视图页签（reset=true）才回到顶部 */
+  /* 页面上现在有两张宽表（补货表 + 备货中），各记各的；另外记住光标在哪个月预估输入框里：填完一格按 Tab，保存后整页重画，
+     光标要还在「下一格」上，不然一行 6 个月得一格一格重新点 */
+  const olds = [...document.querySelectorAll("#view .twrap")].map(e=>[e.scrollTop, e.scrollLeft]), same = render.last===state.view;
+  const fa = document.activeElement, fk = fa && fa.matches && fa.matches("input.mi") ? [fa.dataset.a, fa.dataset.ym] : null;
+  render.last = state.view;
+  renderTop(); renderTabs();
+  if (state.view==="order") renderOrder(); else if (state.view==="month") renderMonth(); else renderParam();
+  if (!reset && same) document.querySelectorAll("#view .twrap").forEach((e,i)=>{ if (olds[i]){ e.scrollTop = olds[i][0]; e.scrollLeft = olds[i][1]; } });
+  if (!reset && fk){ const el = $(`input.mi[data-a="${fk[0]}"][data-ym="${fk[1]}"]`); if (el){ el.focus(); try{ const L = el.value.length; el.setSelectionRange(L, L); }catch(e){} } }
+}
+ROWS.forEach(r=>{ r._lv0 = r.level; applyOverrides(r); });
+/* 主题键跟看板主页共用 board-theme（主题跟人走，不跟看板走） */
+try{ const t = localStorage.getItem("board-theme"); if (t) document.documentElement.setAttribute("data-theme", t); }catch(e){}
+$("#themeBtn").onclick = ()=>{ const el=document.documentElement; const t = el.getAttribute("data-theme")==="dark"?"light":"dark"; el.setAttribute("data-theme",t); try{localStorage.setItem("board-theme",t);}catch(e){} };
+render();
+window.__RP = {state, ROWS, status, planOf, render};   // 仅供调试
+}
+(function () {
+  var m = location.pathname.match(/\/app\/app_[a-z0-9]+/i);
+  var BASE = m ? m[0].replace(/\/$/, '') + '/' : '/';
+  var csrf = (document.cookie.match(/(?:^|;\s*)suda-csrf-token=([^;]+)/) || [])[1] || '';
+  var back = document.getElementById('backLink'); if (back) back.href = BASE;
+  var tb = document.getElementById('themeBtn');
+  // ?embed=1 = 被看板主区的 iframe 打开：外壳（标题 / 深浅色 / 返回）由看板提供，见 template.html 的 html.embed 规则
+  if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');
+  try { var t0 = localStorage.getItem('board-theme'); if (t0) document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+  // 看板从没手动切过主题时 localStorage 里没有值（它按系统外观定）：嵌入时直接问外壳现在是哪套
+  try { if (window.parent !== window) { var pt = window.parent.document.documentElement.getAttribute('data-theme'); if (pt === 'light' || pt === 'dark') document.documentElement.setAttribute('data-theme', pt); } } catch (e) {}
+  // 看板那边切深浅色会改 localStorage 的 board-theme；同源的 iframe 里会收到 storage 事件，跟着换
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'board-theme' && (e.newValue === 'light' || e.newValue === 'dark')) document.documentElement.setAttribute('data-theme', e.newValue);
+  });
+  if (tb) tb.onclick = function () {
+    var el = document.documentElement, t = el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    el.setAttribute('data-theme', t); try { localStorage.setItem('board-theme', t); } catch (e) {}
+  };
+  function showError(title, detail) {
+    var v = document.getElementById('view'); v.textContent = '';
+    var box = document.createElement('div'); box.className = 'panel empty';
+    var h = document.createElement('div'); h.style.fontWeight = '700'; h.textContent = title;
+    var p = document.createElement('div'); p.className = 'faint'; p.style.marginTop = '6px'; p.textContent = detail || '';
+    var b = document.createElement('button'); b.className = 'btn'; b.style.marginTop = '12px'; b.textContent = '重新读取';
+    b.onclick = load;
+    box.appendChild(h); box.appendChild(p); box.appendChild(b); v.appendChild(box);
+  }
+  // 页面和服务端说话的唯一通道：带登录态 + 防跨站头；失败时把服务端那句人话原样抛出来（带 HTTP 状态码）
+  function call(method, path, body) {
+    var hasBody = body !== undefined;
+    return fetch(BASE + path, {
+      method: method, cache: 'no-store', credentials: 'same-origin',
+      headers: Object.assign({ 'x-suda-csrf-token': csrf }, hasBody ? { 'Content-Type': 'application/json' } : {}),
+      body: hasBody ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      if (r.ok) return r.json();
+      return r.text().then(function (t) {
+        var msg = '';
+        try { var j = JSON.parse(t); msg = (j && (j.message || (j.error && j.error.message))) || ''; } catch (e) { msg = String(t || '').slice(0, 120); }
+        var err = new Error(msg || ('HTTP ' + r.status)); err.status = r.status; throw err;
+      });
+    });
+  }
+  var api = { get: function (p) { return call('GET', p); }, post: function (p, b) { return call('POST', p, b); } };
+  function load() {
+    api.get('api/replenish/board')
+      .then(function (d) {
+        if (!d || !Array.isArray(d.rows) || !d.meta) throw new Error('接口返回的格式不对');
+        boot({ board: d.board, board_label: d.boardLabel, meta: d.meta, rows: d.rows, images: d.images || {},
+               inputs: d.inputs || { settings: {}, manual: {} }, inputsError: d.inputsError || '', me: d.me || null, api: api, base: BASE });
+      })
+      .catch(function (e) {
+        if (e && e.status === 404) showError('这个看板还没有补货数据', e.message);
+        // 403 = 平台角色把门：登录了但没被加进有权限的角色（与「读失败」分开说，别让人以为是系统坏了；静态页不走 React 的 ProtectedRoute，要自己认）
+        else if (e && e.status === 403) showError('没有权限查看这个看板', '你的账号还没有被加进可以看补货看板的角色。请联系管理员，把你加入「普通用户」或「运营」角色后，再点「重新读取」。');
+        else if (e && e.status === 401) showError('登录已过期', '请刷新页面重新登录。');
+        else showError('没读到补货数据（不是「没有要补的货」）', (e && e.message) || String(e));
+      });
+  }
+  load();
+})();
+</script>
+</body>
+</html>

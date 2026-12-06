@@ -1,0 +1,10 @@
+# 密钥：知乎开放平台的 Access Secret 只放环境变量 ZHIHU_ACCESS_SECRET 或本机文件，绝不提交
+.zhihu_secret
+.secrets/
+.env
+.env.*
+
+node_modules/
+.DS_Store
+*.log
+dist/

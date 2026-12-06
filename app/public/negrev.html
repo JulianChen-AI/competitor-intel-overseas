@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head><script src="/demo-badge.js"></script><script src="/ui-shell.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>评论看板</title>
+<!--
+  评论看板（原「差评看板」）：时间维度（日 / 周 / 月）+ 按 ASIN 筛 + 分析整个月 + 导出 Excel（2026-11-09 主管 提的三件事之一、二）。
+  🔴 2026-11-11 主管 改成中性：星级 1–5★ 都能勾（原来只有 1–3★、默认 1–2★），默认全选；想看 / 想导差评还是好评由使用者自己勾，
+     页面不替他们决定。路由仍是 /negrev（链接和提醒卡片的按钮都指着它，不改）；页底「差评提醒」名单是另一回事，只管新差评（2026-11-11 起差评 = 1–3★，与提醒脚本 BAD_MAX_STAR 一致）。
+  一份页面两处用：① 独立新窗口 /negrev（带筛选条件可转发）；② 看板「用户部分原始评论」那一格用 iframe 嵌进去（?embed=1，外壳由看板提供）。
+  数据来自 /api/negrev/query（评论库 reviews 表）；门锁、电工两个应用同一份代码，各读各自库。本页只读，没有任何写操作。
+
+  🔴 口径（页面上和 Excel「说明」页都要说）：「条数」是评论库【采到的条数】，不是亚马逊上真实的评论总数。
+     评论库按星级分档采集，每个 ASIN 每个星级最多采约 100 条（之后每天增量追加）。所以：
+     ① 撞顶的 ASIN（被选中的星级 ≥ 100 条）更早的日子被截断 —— 不能拿来比「哪个月评论多」，页面会点名这些 ASIN；
+     ② 本页【不算好评 / 差评占比】—— 占比去看看板的星级直方图（亚马逊官方口径）。
+  🔴 「变多 / 变少」不上红绿：同样的变化对自家和对竞品是相反的意思（自家差评变多是坏事、竞品差评变多对我们是好事，好评反过来），所以只用中性的 ▲ ▼。
+  🔴 评论日期是亚马逊页面上的日历日期，一律按字符串处理、不掺时区；周 = ISO 周（周一起），与数据库 date_trunc('week') 一致。
+
+  视觉方向：沿用现有看板（board.html / replenish.html）的 token —— 深色默认 + 苹果系统色浅色两套（妙搭 design-guide 第一条：只加局部页面、
+  没要求换整体视觉时沿用已有设计）。内容区平面化：边框 / 色块 / 分隔线建立层级，没有阴影和光晕；状态不用 emoji；数字等宽对齐。
+  图是手写 SVG（同看板，不引 echarts）：每根柱 = 一个日 / 周 / 月，红 = 1★、琥珀 = 2★、灰 = 3★、紫 = 4★、绿 = 5★，只编码星级，不编码好坏。
+-->
+<style>
+:root{
+  --bg0:#0b0e20; --bg1:#141838; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.14);
+  --ink:#eef0fb; --sub:#a7adcf; --faint:#6f76a3;
+  --acc:#7c8cff; --acc2:#a78bfa; --accbg:rgba(124,140,255,.14);
+  --red:#ff5c72; --redbg:rgba(255,92,114,.14); --green:#37d39b; --greenbg:rgba(55,211,155,.14);
+  --amber:#fbbf24; --amberbg:rgba(251,191,36,.14); --gray:#8b91b8; --graybg:rgba(139,145,184,.12);
+  --solid:#171b38; --solid2:#1e2344; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+html[data-theme="light"]{
+  --bg0:#f2f2f7; --bg1:#e9e9ef; --panel:#ffffff; --panel2:#f7f7fa; --solid:#ffffff; --solid2:#f7f7fa;
+  --line:rgba(60,60,67,.12); --line2:rgba(60,60,67,.20);
+  --ink:#1d1d1f; --sub:rgba(60,60,67,.68); --faint:rgba(60,60,67,.42);
+  --acc:#007aff; --acc2:#5856d6; --accbg:rgba(0,122,255,.10);
+  --red:#ff3b30; --redbg:rgba(255,59,48,.10); --green:#34c759; --greenbg:rgba(52,199,89,.12);
+  --amber:#ff9500; --amberbg:rgba(255,149,0,.12); --gray:#8e8e93; --graybg:rgba(142,142,147,.12);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-size:14.5px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+  background:radial-gradient(1200px 600px at 12% -8%,rgba(124,140,255,.14),transparent 60%),linear-gradient(160deg,var(--bg0),var(--bg1));background-attachment:fixed}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.2px}
+.faint{color:var(--faint)} .sub{color:var(--sub)}
+svg.i{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+
+.proto{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 16px;background:var(--solid2);
+  border-bottom:1px dashed var(--line2);font-size:13px;color:var(--sub)}
+.proto b{color:var(--ink)} .proto .grow{flex:1}
+.proto .tag{font-size:11.5px;font-weight:700;letter-spacing:1px;padding:2px 8px;border-radius:5px;border:1px dashed var(--amber);color:var(--amber)}
+.proto a,.proto .tbtn{color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:3px 10px;font-size:13px;text-decoration:none}
+.main{max-width:1500px;margin:0 auto;padding:18px 24px 70px}
+.ph{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.ph h1{font-size:23px;font-weight:700;letter-spacing:.3px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.chip.warn{border-color:var(--amber);color:var(--ink)} .chip.warn .dot{background:var(--amber)}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;padding:6px 12px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);text-decoration:none}
+.btn:hover{background:var(--panel2)}
+.btn.pri{background:var(--accbg);border-color:color-mix(in srgb,var(--acc) 50%,transparent)}
+.btn[disabled]{opacity:.55;cursor:progress}
+.btn.sm{padding:3px 9px;font-size:12.5px}
+
+/* 筛选条 */
+.filters{display:flex;flex-direction:column;gap:9px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:12px}
+.frow{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+.flab{font-size:12.5px;color:var(--faint);min-width:30px}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:9px;overflow:hidden}
+.seg button{padding:5px 12px;font-size:13.5px;color:var(--sub);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:none}
+.seg button:hover{color:var(--ink);background:var(--panel2)}
+.seg button.on{background:var(--accbg);color:var(--ink);font-weight:600}
+.seg button[disabled]{opacity:.45;cursor:not-allowed}
+.fchip{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--sub);font-size:13px}
+.fchip:hover{color:var(--ink)}
+.fchip.on{background:var(--accbg);color:var(--ink);border-color:color-mix(in srgb,var(--acc) 55%,transparent);font-weight:600}
+.fchip .x{color:var(--faint);margin-left:2px}
+input[type=date],select.sel,input.inp{background:var(--solid);border:1px solid var(--line2);border-radius:8px;padding:4px 8px;font-size:13.5px;color-scheme:inherit}
+input.inp{min-width:200px}
+.pickwrap{position:relative}
+.pop{position:absolute;z-index:70;top:calc(100% + 6px);left:0;width:min(520px,92vw);background:var(--solid2);border:1px solid var(--line2);border-radius:12px;padding:10px;display:none}
+.pop.open{display:block}
+.pop .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.optlist{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:9px}
+.opt{display:flex;align-items:center;gap:9px;padding:6px 10px;border-bottom:1px solid var(--line);cursor:pointer;font-size:13.5px}
+.opt:last-child{border-bottom:none}
+.opt:hover{background:var(--panel2)}
+.opt .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.opt .as{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.opt .cnt{font-family:var(--mono);font-size:12.5px;color:var(--sub)}
+.pop .foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:var(--faint)}
+
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:1;padding:3px 7px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);white-space:nowrap}
+.pill.own{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,transparent);background:var(--accbg)}
+.pill.cap{color:var(--amber);border-color:color-mix(in srgb,var(--amber) 45%,transparent);background:var(--amberbg)}
+
+.banner{display:flex;gap:12px;align-items:flex-start;padding:10px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);font-size:13.5px;margin-bottom:12px}
+.banner.warn{border-color:var(--amber);background:var(--amberbg)}
+.banner b{font-weight:700}
+.empty{padding:26px;text-align:center;color:var(--sub);font-size:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.busy{opacity:.55;transition:none}
+
+/* 概况条 */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:12px}
+.kpi{padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.kpi .k{font-size:12.5px;color:var(--faint)}
+.kpi .v{font-size:26px;font-weight:700;font-family:var(--mono);font-variant-numeric:tabular-nums;line-height:1.25}
+.kpi .s{font-size:12.5px;color:var(--sub)}
+.kpi.big{border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
+
+.insight{padding:11px 15px;border-left:3px solid var(--acc);background:var(--panel);border-radius:0 12px 12px 0;font-size:14px;margin-bottom:12px;line-height:1.7}
+.insight small{display:block;color:var(--faint);font-size:12.5px;margin-top:3px}
+
+/* 版面：趋势图通栏（核心）；下面 ASIN / 主题两个排行并排，窄屏自动折成单列 */
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:12px;margin-bottom:12px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
+.panel h2{font-size:15px;font-weight:700;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.panel h2 .note{font-size:12.5px;font-weight:400;color:var(--faint)}
+.panel h2 .qtip{margin-left:-4px}
+.chartbox{position:relative;width:100%}
+.chartbox svg{display:block;width:100%;height:auto;overflow:hidden}
+.chartbox .grid{stroke:var(--line);stroke-width:1}
+.chartbox .axis{fill:var(--faint);font-size:11px;font-family:var(--mono)}
+.b1{fill:var(--red)} .b2{fill:var(--amber)} .b3{fill:var(--gray)} .b4{fill:var(--acc2)} .b5{fill:var(--green)}
+.chartbox .part{fill:none;stroke:var(--ink);stroke-width:1;stroke-dasharray:3 2;opacity:.6}
+.chartbox .hit{fill:transparent;cursor:pointer}
+.chartbox .hit:hover{fill:var(--panel2);opacity:.6}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--solid2);border:1px solid var(--line2);border-radius:9px;padding:6px 9px;font-size:12.5px;line-height:1.5;white-space:nowrap;display:none}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--sub);margin-top:4px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.legend i.b1{background:var(--red)} .legend i.b2{background:var(--amber)} .legend i.b3{background:var(--gray)} .legend i.b4{background:var(--acc2)} .legend i.b5{background:var(--green)}
+.rank{display:flex;flex-direction:column;gap:3px}
+.rk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:5px 6px;border-radius:8px;cursor:pointer;font-size:13px;position:relative}
+.rk:hover{background:var(--panel2)}
+.rk.on{background:var(--accbg)}
+.rk .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk .n{font-family:var(--mono);font-size:13px;text-align:right}
+.rk .bar{grid-column:1/-1;height:4px;border-radius:2px;background:var(--graybg);overflow:hidden}
+.rk .bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+.rk .sub2{font-size:11.5px;color:var(--faint)}
+.rk.tp .bar i{background:var(--acc2)}
+.more{font-size:12.5px;color:var(--acc);cursor:pointer;padding:4px 6px;display:inline-block}
+
+/* 明细 */
+.rvlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:10px}
+.rv{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:10px 12px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.rv .h{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--sub)}
+.rv .st{color:var(--amber);letter-spacing:1px;font-size:13px}
+.rv .st.s1,.rv .st.s2{color:var(--red)}
+.rv .pr{font-size:12.5px;color:var(--ink);font-weight:600}
+.rv .ti{font-weight:600;font-size:14px}
+.rv .zh{font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.rv .kw{display:flex;gap:5px;flex-wrap:wrap}
+.rv .kw span{font-size:12px;padding:1px 8px;border-radius:999px;background:var(--graybg);color:var(--sub);cursor:pointer}
+.rv .kw span:hover{color:var(--ink)}
+.rv details summary{cursor:pointer;font-size:12.5px;color:var(--faint)}
+.rv .en{font-size:12.5px;color:var(--sub);margin-top:4px;white-space:pre-wrap;word-break:break-word}
+.hintline{font-size:12.5px;color:var(--faint);margin:8px 2px}
+/* 差评提醒名单 */
+.subrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.subrow:last-child{border-bottom:none}
+.subrow .who{font-weight:600;min-width:90px}
+.subrow .sc{flex:1;min-width:160px;color:var(--sub);font-size:13px}
+.subadd{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line2)}
+.subadd .res{margin-top:6px;border:1px solid var(--line);border-radius:9px;max-width:560px}
+.subadd .res .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:13.5px}
+.subadd .res .it:last-child{border-bottom:none}
+.subadd .res small{color:var(--faint);margin-left:8px}
+.scopes{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:6px 0;font-size:13.5px}
+.scopes label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:99;background:var(--solid2);border:1px solid var(--line2);border-radius:10px;padding:8px 14px;font-size:13.5px;display:none;max-width:90vw}
+@media (max-width:1000px){.main{padding:14px}.rvlist{grid-template-columns:1fr}}
+/* 嵌在看板里（?embed=1）：外壳（标题 / 深浅色 / 返回）由看板提供，这里藏掉；顶部留白也收紧 */
+html.embed .proto,html.embed .ph>div:first-child,html.embed #alerts{display:none}
+html.embed .main{padding:10px 12px 40px}
+html.embed .ph{margin-bottom:6px}
+  /* ===== 问号提示 qtip（2026-11-16）—— 四个自包含页面（board / negrev / replenish / roles）各一份、一字不差，改一处改四处 =====
+     说明性文字收进标题 / 标签旁的「?」，悬停、键盘聚焦或点一下才弹出；脚本见 qtip()。 */
+  .qtip{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+    width:16px;height:16px;margin-left:6px;border-radius:50%;border:1px solid var(--line2);background:transparent;
+    color:var(--faint);font-size:11px;font-weight:700;font-style:normal;line-height:1;letter-spacing:0;text-transform:none;
+    vertical-align:middle;position:relative;top:-1px;cursor:help;user-select:none;-webkit-user-select:none}
+  .qtip:hover,.qtip.on,.qtip:focus-visible{color:var(--acc);border-color:var(--acc);background:var(--accbg);outline:none}
+  .qtip[hidden]{display:none}
+  .qtipPop{position:fixed;z-index:2147483000;display:none;box-sizing:border-box;max-width:min(380px,calc(100vw - 16px));
+    padding:9px 12px;border-radius:10px;background:var(--solid2);color:var(--ink);border:1px solid var(--line2);
+    box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;font-weight:400;font-style:normal;line-height:1.65;letter-spacing:.1px;
+    text-align:left;text-transform:none;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
+  html[data-theme="light"] .qtipPop{box-shadow:0 8px 24px rgba(0,0,0,.14)}
+</style>
+<link rel="stylesheet" href="/icons.css"><link rel="stylesheet" href="/ui-type.css"><link rel="stylesheet" href="/ui-shell.css"><link rel="stylesheet" href="/ui-system.css"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/wayfind-shell.css"></head>
+<body>
+<div class="proto">
+  <span class="tag">评论</span>
+  <span>评论库采到的条数，<b>不是亚马逊上的真实总数</b> · 最新一条评论 <b id="latest">…</b></span>
+  <span class="grow"></span>
+  <a id="backLink" href="/">← 回竞品情报台</a>
+  <button class="tbtn" id="themeBtn">浅色 / 深色</button>
+</div>
+<div class="main">
+  <header class="ph">
+    <div>
+      <h1>评论看板<span id="bl"></span><span class="qtip" tabindex="0" role="button" aria-label="说明" data-tip="按日 / 周 / 月看评论的走势，1–5★ 都能选（想看差评就只勾 1–3★，想看好评就勾 4–5★），可以选一个或几个 ASIN，也可以选一整个月来分析；明细可以导出成 Excel（导出的就是当前勾选的星级），也可以在新窗口里单独打开。&#10;条数是评论库采到的条数（每个 ASIN 每个星级最多采约 100 条），要看好评 / 差评占比请看看板里的星级直方图。">?</span></h1>
+    </div>
+    <div class="chips" id="actions">
+      <button class="btn pri" id="expBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>导出 Excel</button>
+      <a class="btn" id="openBtn" target="_blank" rel="noopener" style="display:none"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>在新窗口打开</a>
+    </div>
+  </header>
+  <div class="filters" id="filters"></div>
+  <div id="view"><div class="empty">读取中…</div></div>
+  <div id="alerts" style="margin-top:12px"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== 问号提示 qtip（2026-11-16，主管：说明文字别堆在页面上，收进旁边的「?」）=====
+   🔴 四个自包含页面（board / negrev / replenish / roles）各有一份【一字不差】的这段脚本和 .qtip 样式，改一处要改四处。
+   用法：拼 HTML 时在标题 / 标签 / 表头文字后面接 `${qtip('说明')}`；文字为空返回空串（不出「?」）。
+   · 只认纯文本，换行写 \n（浮层按 pre-line 原样断行）；不认 HTML —— 进属性前这里自己编码。
+   · 🔴 只收【解释】：口径、来源、算法、注意事项、为什么。正在发生的状态（读取中 / 读失败 + 重试 / 空状态 /
+     「没读到 ≠ 没变化」）、会花钱或不可撤销的警告、当前数据本身的缺口提示，必须留在页面上，不许塞进问号。
+   · 全页只有一个浮层（.qtipPop，挂在 body 下、position:fixed），事件都在 document 上委托 ——
+     后渲染出来的「?」不用另外绑，innerHTML 整块重绘也不会丢。
+   · 点「?」在捕获阶段就拦下（stopPropagation + preventDefault）：它常长在可点的东西里（标签、表头、<summary>、
+     会折叠的标题），点问号不许顺手触发外面那层的动作，也不许被「点外面就关」的下拉当成点了外面。
+   · 悬停只是看一眼；点一下（手机上就是点）会钉住，再点一次、点别处或按 Esc 收起；页面一滚动就收（位置会错）。
+   · 浮层不加 CSS 过渡：初始 display:none 的元素同帧改位置时过渡会冻结位置（memory board-frontend-three-traps）。 */
+const qtip=(function(){
+  const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pop=null,cur=null,pinned=false;
+  function box(){
+    if(!pop){pop=document.createElement('div');pop.className='qtipPop';pop.id='qtipPop';pop.setAttribute('role','tooltip');document.body.appendChild(pop);}
+    return pop;
+  }
+  function show(el,pin){
+    const t=el.getAttribute('data-tip')||'';
+    if(!t||el.hidden)return;
+    const p=box();
+    if(cur&&cur!==el){cur.classList.remove('on');cur.removeAttribute('aria-describedby');}
+    cur=el;pinned=!!pin;el.classList.add('on');el.setAttribute('aria-describedby','qtipPop');
+    p.textContent=t;p.style.display='block';p.style.left='0px';p.style.top='0px';
+    const r=el.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,m=8;
+    const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+    let x=r.left+r.width/2-w/2;x=Math.max(m,Math.min(x,vw-w-m));
+    let y=r.top-h-8;if(y<m)y=r.bottom+8;if(y+h>vh-m)y=Math.max(m,vh-h-m);
+    p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';
+  }
+  function hide(){
+    if(pop)pop.style.display='none';
+    if(cur){cur.classList.remove('on');cur.removeAttribute('aria-describedby');}
+    cur=null;pinned=false;
+  }
+  const qOf=e=>(e.target&&e.target.closest)?e.target.closest('.qtip'):null;
+  document.addEventListener('mouseover',e=>{const q=qOf(e);if(q){if(q!==cur)show(q,false);return;}if(cur&&!pinned)hide();},true);
+  document.documentElement.addEventListener('mouseleave',()=>{if(cur&&!pinned)hide();});
+  document.addEventListener('focusin',e=>{const q=qOf(e);if(q&&q!==cur)show(q,false);});
+  document.addEventListener('focusout',e=>{const q=qOf(e);if(q&&q===cur&&!pinned)hide();});
+  document.addEventListener('click',e=>{
+    const q=qOf(e);
+    if(q){e.stopPropagation();e.preventDefault();if(q===cur&&pinned)hide();else show(q,true);return;}
+    if(cur&&pinned)hide();
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&cur){hide();e.stopPropagation();return;}   // 只收问号、不往下传：修图窗口这类弹窗也听 Esc，别被一起关掉
+    const q=qOf(e);
+    if(q&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();if(q===cur&&pinned)hide();else show(q,true);}
+  },true);
+  window.addEventListener('scroll',()=>{if(cur)hide();},true);
+  window.addEventListener('resize',()=>{if(cur)hide();});
+  return t=>{const s=(t==null?'':String(t)).trim();
+    return s?`<span class="qtip" tabindex="0" role="button" aria-label="说明" data-tip="${E(s)}">?</span>`:'';};
+})();
+</script>
+<script>
+(function () {
+'use strict';
+
+/*[PURE]*/
+/* 纯函数：不碰 DOM / 网络，单元测试用 node vm 把这一段抠出来直接跑（test/unit/negrev-page.spec.ts）。
+   日期一律是 'YYYY-MM-DD' 字符串，运算走 UTC，不掺时区。 */
+var MS_DAY = 86400000;
+function toMs(iso){ var p = iso.split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); }
+function fromMs(ms){ return new Date(ms).toISOString().slice(0, 10); }
+function addDays(iso, n){ return fromMs(toMs(iso) + n * MS_DAY); }
+function diffDays(a, b){ return Math.round((toMs(b) - toMs(a)) / MS_DAY); }
+function monthStart(iso){ return iso.slice(0, 7) + '-01'; }
+function monthEnd(iso){ var p = iso.split('-').map(Number); return fromMs(Date.UTC(p[0], p[1], 0)); }
+function fmtN(x){ return (Number(x) || 0).toLocaleString('en-US'); }
+/* 预设范围：一律以「评论库最新一天」为终点（评论晚 1~2 天进库，拿「今天」当终点，最后两天永远是 0，会被读成「骤降」） */
+function presetRange(kind, latest, earliest){
+  if (!latest) return null;
+  if (kind === 'thisMonth') return { from: monthStart(latest), to: latest };
+  if (kind === 'lastMonth'){ var pm = monthStart(addDays(monthStart(latest), -1)); return { from: pm, to: monthEnd(pm) }; }
+  if (kind === 'd30') return { from: addDays(latest, -29), to: latest };
+  if (kind === 'd90') return { from: addDays(latest, -89), to: latest };
+  if (kind === 'all') return { from: earliest || addDays(latest, -89), to: latest, all: true };
+  return null;
+}
+/* 「按月分析」下拉里的月份：从最早一条评论所在月到最新一天所在月，新→旧 */
+function monthOptions(earliest, latest){
+  if (!latest) return [];
+  var out = [], cur = monthStart(latest), stop = monthStart(earliest || latest);
+  while (cur >= stop && out.length < 240){ out.push(cur.slice(0, 7)); cur = monthStart(addDays(cur, -1)); }
+  return out;
+}
+/* 当前范围恰好是某个月（或「本月至今」）⇒ 返回 'YYYY-MM'，否则 null，用来让下拉框显示当前月 */
+function monthOfRange(from, to, latest){
+  if (!from || !to || from !== monthStart(from) || from.slice(0, 7) !== to.slice(0, 7)) return null;
+  return (to === monthEnd(from) || to === latest) ? from.slice(0, 7) : null;
+}
+function niceMax(v){
+  if (!(v > 0)) return 1;
+  var e = Math.pow(10, Math.floor(Math.log10(v))), f = v / e;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e;
+}
+/* 星级：默认全选（页面不替使用者决定看好评还是差评）；快选三档 */
+var ALL_STARS = [1, 2, 3, 4, 5];
+var STAR_PRESETS = { bad: [1, 2, 3], good: [4, 5], all: ALL_STARS };   /* 差评 = 1–3★（主管 2026-11-11，与提醒脚本一致） */
+function sameStars(a, b){
+  if (!a || !b || a.length !== b.length) return false;
+  var x = a.slice().sort(), y = b.slice().sort();
+  return x.every(function (v, i){ return v === y[i]; });
+}
+/* 星级的短写：[1,2]→「1★、2★」；连续 3 档以上写成范围（[1..5]→「1–5★」、[3,4,5]→「3–5★」）；其余逐个列 */
+function starsText(stars){
+  var s = (stars || []).slice().sort();
+  if (!s.length) return '';
+  var run = s.length >= 3 && s.every(function (v, i){ return i === 0 || v === s[i - 1] + 1; });
+  return run ? s[0] + '–' + s[s.length - 1] + '★' : s.map(function (x){ return x + '★'; }).join('、');
+}
+/* 对比：只报事实（多 / 少几条、百分之几），不判好坏 —— 同样的变化对自家和对竞品是相反的意思（自家差评变多是坏事、竞品差评变多对我们是好事）。 */
+function deltaOf(cur, prev){
+  var d = cur - prev;
+  return { d: d, pct: prev > 0 ? Math.round(d / prev * 100) : null, arrow: d > 0 ? '▲' : d < 0 ? '▼' : '＝' };
+}
+function deltaText(cur, prev){
+  var x = deltaOf(cur, prev);
+  if (x.d === 0) return '与对比期持平';
+  return x.arrow + ' ' + fmtN(Math.abs(x.d)) + ' 条' + (x.pct === null ? '（对比期为 0）' : '（' + (x.d > 0 ? '+' : '-') + Math.abs(x.pct) + '%）');
+}
+function prevLabel(p){
+  if (!p) return '对比期';
+  return p.kind === 'month' ? p.from.slice(0, 7) + (p.to === monthEnd(p.from) ? '' : ' 同期') : p.from + ' ~ ' + p.to;
+}
+/* 一段读得懂的话：这个范围（通常是一个月）发生了什么。全部由数据拼出来，没有任何判断性措辞。 */
+function insightText(d){
+  var s = d.summary, p = d.params, stars = starsText(p.stars);
+  var scope = monthOfRange(p.from, p.to, d.latestDate);
+  var head = scope ? (scope + (p.to !== monthEnd(p.from) ? '（至 ' + p.to.slice(5) + '）' : '')) : (p.from + ' ~ ' + p.to);
+  if (!s.total) return head + ' 评论库里没有 ' + stars + ' 的记录。评论一般晚 1~2 天进库，库里最新一条评论是 ' + (d.latestDate || '—') + '。';
+  var parts = [head + ' 共 ' + fmtN(s.total) + ' 条 ' + stars + '（' + p.stars.map(function (x){ return x + '★ ' + fmtN(s.byStar[String(x)] || 0); }).join(' · ') + '），涉及 ' + s.asinCount + ' 个 ASIN'];
+  if (d.prev && d.prev.summary) {
+    // 对比期里有 ASIN 数据被截断（采集撞顶）⇒ 不报「多了 / 少了多少」：那一段不是真的少，是没采到
+    if (d.prev.reliable === false) parts.push('对比期 ' + prevLabel(d.prev) + ' 里有 ' + d.prev.truncatedAsins + ' 个 ASIN 的数据被截断（采集撞顶），不做对比');
+    else parts.push('相比 ' + prevLabel(d.prev) + ' 的 ' + fmtN(d.prev.summary.total) + ' 条，' + deltaText(s.total, d.prev.summary.total));
+  }
+  var top = (d.byAsin || []).slice(0, 3);
+  if (top.length) parts.push('条数最多的是 ' + top.map(function (a){ return (a.name || a.asin) + '（' + a.n + ' 条）'; }).join('、'));
+  var tp = (d.topTopics || [])[0];
+  if (tp && s.labeled > 0) parts.push('最集中的主题是「' + tp.topic + '」（' + tp.n + ' 条，占已标注的 ' + Math.round(tp.n / s.labeled * 100) + '%）');
+  return parts.join('；') + '。';
+}
+/* 提醒名单里「盯什么」那句话（nameOf：ASIN → 品名，查不到就原样） */
+function scopeText(sub, nameOf){
+  if (!sub) return '';
+  if (sub.scope === 'all') return '自家 + 竞品全部 ASIN';
+  if (sub.scope === 'asins') {
+    var a = sub.asins || [], shown = a.slice(0, 3).map(function (x){ return nameOf ? nameOf(x) : x; }).join('、');
+    return '指定 ' + a.length + ' 个 ASIN：' + shown + (a.length > 3 ? ' 等' : '');
+  }
+  return '自家产品全部';
+}
+/* 查询串：页面状态 ⇄ URL ⇄ 接口参数共用这一个，新窗口 / 导出 / 转发链接带的条件必然一致 */
+function queryOf(st, extra){
+  var q = [];
+  if (st.asins && st.asins.length) q.push('asins=' + st.asins.join(','));
+  if (st.all) q.push('range=all'); else { if (st.from) q.push('from=' + st.from); if (st.to) q.push('to=' + st.to); }
+  if (st.stars && st.stars.length) q.push('stars=' + st.stars.join(','));
+  if (st.grain) q.push('grain=' + st.grain);
+  if (st.topic) q.push('topic=' + encodeURIComponent(st.topic));
+  if (extra) Object.keys(extra).forEach(function (k){ q.push(k + '=' + encodeURIComponent(extra[k])); });
+  return q.join('&');
+}
+/*[/PURE]*/
+
+/* ───────── 基础设施：前缀探测 / 接口 / 转义 ───────── */
+var m0 = location.pathname.match(/\/app\/app_[a-z0-9]+/i);
+var BASE = m0 ? m0[0].replace(/\/$/, '') + '/' : '/';
+var csrf = (document.cookie.match(/(?:^|;\s*)suda-csrf-token=([^;]+)/) || [])[1] || '';
+var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+if (EMBED) document.documentElement.classList.add('embed');
+// 嵌在看板里时，看板自己的工具条上还有一个「导出全部评论 Excel」（该 ASIN 全部时间、1–5★）；这里导出的是【当前筛选】（含勾选的星级），名字区分开，免得点错
+if (EMBED) { var eb = document.getElementById('expBtn'); if (eb) eb.lastChild.textContent = '导出当前筛选 Excel'; }
+try { var t0 = localStorage.getItem('board-theme'); if (t0) document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+try { if (window.parent !== window) { var pt = window.parent.document.documentElement.getAttribute('data-theme'); if (pt === 'light' || pt === 'dark') document.documentElement.setAttribute('data-theme', pt); } } catch (e) {}
+window.addEventListener('storage', function (e){ if (e.key === 'board-theme' && (e.newValue === 'light' || e.newValue === 'dark')) document.documentElement.setAttribute('data-theme', e.newValue); });
+var $ = function (s, el){ return (el || document).querySelector(s); };
+var esc = function (s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function (c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+$('#backLink').href = BASE;
+$('#themeBtn').onclick = function (){ var el = document.documentElement, t = el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark'; el.setAttribute('data-theme', t); try { localStorage.setItem('board-theme', t); } catch (e) {} };
+function toast(t){ var el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function (){ el.style.display = 'none'; }, 3600); }
+
+/* 接口：带登录态 + 防跨站头；失败时把服务端那句人话原样抛出来。🔴 必须带超时：fetch 自己不超时，挂住就永远转圈。 */
+var API_TIMEOUT = 30000;
+function call(path, opt){
+  opt = opt || {};
+  var ctl = new AbortController(), timer = setTimeout(function (){ ctl.abort(); }, opt.timeout || API_TIMEOUT);
+  // 🔴 页面里【只有「差评提醒名单」那一块会写】（opt.method = POST / DELETE，只调 api/negrev/subscribers 和管理员搜人）；其余全是 GET
+  return fetch(BASE + path, {
+    method: opt.method || 'GET', cache: 'no-store', credentials: 'same-origin', signal: ctl.signal,
+    headers: Object.assign({ 'x-suda-csrf-token': csrf }, opt.body ? { 'Content-Type': 'application/json' } : {}),
+    body: opt.body ? JSON.stringify(opt.body) : undefined,
+  })
+    .then(function (r){
+      clearTimeout(timer);
+      if (r.ok) return opt.blob ? r.blob().then(function (b){ return { blob: b, type: r.headers.get('content-type') || '', cd: r.headers.get('content-disposition') || '' }; }) : r.json();
+      return r.text().then(function (t){
+        var msg = ''; try { var j = JSON.parse(t); msg = (j && (j.message || (j.error && j.error.message))) || ''; if (Array.isArray(msg)) msg = msg.join('；'); } catch (e) { msg = String(t || '').slice(0, 120); }
+        var err = new Error(msg || ('HTTP ' + r.status)); err.status = r.status; throw err;
+      });
+    })
+    .catch(function (e){
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') throw new Error('读取超时（' + ((opt.timeout || API_TIMEOUT) / 1000) + ' 秒没响应）');
+      throw e;
+    });
+}
+
+/* ───────── 状态 ───────── */
+var S = {
+  asins: [], from: null, to: null, all: false, stars: ALL_STARS.slice(), grain: null, topic: null,
+  preset: null, data: null, items: [], loading: false, err: null, pickOpen: false, draft: null, pq: '', moreAsin: false, moreTopic: false,
+};
+(function readUrl(){
+  var q = new URLSearchParams(location.search);
+  var a = (q.get('asins') || q.get('asin') || '').split(',').map(function (x){ return x.trim().toUpperCase(); }).filter(Boolean);
+  S.asins = a.filter(function (x, i){ return /^[A-Z0-9]{10}$/.test(x) && a.indexOf(x) === i; });
+  if ((q.get('range') || '') === 'all') S.all = true;
+  else { if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('from') || '')) S.from = q.get('from'); if (/^\d{4}-\d{2}-\d{2}$/.test(q.get('to') || '')) S.to = q.get('to'); }
+  var st = (q.get('stars') || '').split(',').map(Number).filter(function (n){ return n >= 1 && n <= 5; });
+  if (st.length) S.stars = st.filter(function (x, i){ return st.indexOf(x) === i; }).sort();
+  if (['day', 'week', 'month'].indexOf(q.get('grain')) >= 0) S.grain = q.get('grain');
+  if (q.get('topic')) S.topic = q.get('topic').slice(0, 60);
+})();
+function syncUrl(){ try { history.replaceState(null, '', location.pathname + '?' + queryOf(S, EMBED ? { embed: 1 } : null)); } catch (e) {} }
+
+/* ───────── 读数据（最新一次请求说了算，旧的回来也丢掉） ───────── */
+var seq = 0;
+function load(append){
+  var my = ++seq;
+  S.loading = true; S.err = null;
+  var off = append ? S.items.length : 0;
+  var qs = queryOf(S, { limit: 100, offset: off });
+  paint();
+  call('api/negrev/query?' + qs).then(function (d){
+    if (my !== seq) return;
+    if (!d || !d.buckets || !d.summary) throw new Error('接口返回的格式不对');
+    S.data = d; S.items = append ? S.items.concat(d.items || []) : (d.items || []);
+    // 把服务端补好的默认值写回状态：之后改别的条件时，日期 / 粒度不会「跳回默认」
+    S.from = d.params.from; S.to = d.params.to; S.grain = d.params.grain;
+    S.loading = false; syncUrl(); paint();
+  }).catch(function (e){
+    if (my !== seq) return;
+    S.loading = false; S.err = e; paint();
+  });
+}
+/* 条件变了：重读（从第一页开始） */
+function change(patch){ Object.keys(patch).forEach(function (k){ S[k] = patch[k]; }); load(false); }
+
+/* ───────── 渲染 ───────── */
+function paint(){ syncFilters(); renderView(); if (!A.busy && document.activeElement && document.activeElement.id !== 'subq') renderAlerts(); }
+
+var FILT_BUILT = false;
+function buildFilters(){
+  if (FILT_BUILT) return; FILT_BUILT = true;
+  $('#filters').innerHTML =
+    '<div class="frow"><span class="flab">ASIN</span>'
+    + '<span class="pickwrap"><button class="fchip" id="pickBtn" data-act="pick-toggle"></button>'
+    +   '<div class="pop" id="pop"><div class="tools"><input class="inp" id="pq" placeholder="搜 ASIN / 品名 / 品牌"><button class="btn sm" data-act="pick-own">只选自家</button><button class="btn sm" data-act="pick-comp">只选竞品</button><button class="btn sm" data-act="pick-clear">清空（= 全部）</button></div>'
+    +   '<div class="optlist" id="optlist"></div><div class="foot"><span id="pickNote"></span><span><button class="btn sm" data-act="pick-cancel">取消</button> <button class="btn sm pri" data-act="pick-apply">应用</button></span></div></div></span>'
+    + '<span id="asinChips" style="display:contents"></span></div>'
+    + '<div class="frow"><span class="flab">时间</span>'
+    + '<span class="seg" id="presets"><button data-act="preset" data-k="thisMonth">本月</button><button data-act="preset" data-k="lastMonth">上月</button><button data-act="preset" data-k="d30">近30天</button><button data-act="preset" data-k="d90">近90天</button><button data-act="preset" data-k="all">全部</button></span>'
+    + '<span class="faint">自定义</span><input type="date" id="fFrom"><span class="faint">~</span><input type="date" id="fTo">'
+    + '<span class="faint">按月分析</span><select class="sel" id="fMonth"></select></div>'
+    + '<div class="frow"><span class="flab">粒度</span><span class="seg" id="grains"><button data-act="grain" data-k="day">日</button><button data-act="grain" data-k="week">周</button><button data-act="grain" data-k="month">月</button></span>'
+    + '<span class="flab" style="margin-left:6px">星级</span><span id="starChips" style="display:inline-flex;gap:6px"></span>'
+    + '<span class="seg" id="starPresets" title="一键选好星级：想看差评就点「差评 1–3★」，想看好评就点「好评 4–5★」，也可以在左边自己一个个勾"><button data-act="star-preset" data-k="bad">差评 1–3★</button><button data-act="star-preset" data-k="good">好评 4–5★</button><button data-act="star-preset" data-k="all">全部 1–5★</button></span>'
+    + '<span id="topicChip"></span><button class="btn sm" data-act="reset" style="margin-left:auto">重置条件</button></div>';
+}
+function optionsOf(){ return (S.data && S.data.asinOptions) || []; }
+function asinLabel(a){ var o = optionsOf().find(function (x){ return x.asin === a; }); return o ? (o.name || o.asin) : a; }
+
+function syncFilters(){
+  buildFilters();
+  var d = S.data, latest = d && d.latestDate, ready = !!d;
+  // ASIN
+  var n = S.asins.length, opts = optionsOf();
+  $('#pickBtn').textContent = (n ? '已选 ' + n + ' 个 ASIN' : '全部 ASIN' + (opts.length ? '（' + opts.length + '）' : '')) + ' ▾';
+  $('#pickBtn').classList.toggle('on', n > 0);
+  $('#asinChips').innerHTML = S.asins.slice(0, 6).map(function (a){ return '<span class="fchip on" data-act="asin-off" data-a="' + esc(a) + '" title="点一下取消">' + esc(asinLabel(a)) + ' <span class="x">×</span></span>'; }).join('')
+    + (n > 6 ? '<span class="faint">… 等 ' + n + ' 个</span>' : '');
+  // 预设
+  var cur = d ? d.params : null;
+  Array.prototype.forEach.call(document.querySelectorAll('#presets button'), function (b){
+    var r = presetRange(b.dataset.k, latest, d && d.earliestDate);
+    b.disabled = !ready;
+    var on = false;
+    if (r && cur) on = b.dataset.k === 'all' ? S.all : (!S.all && r.from === cur.from && r.to === cur.to);
+    b.classList.toggle('on', on);
+  });
+  var fr = $('#fFrom'), to = $('#fTo');
+  if (cur) { fr.value = cur.from; to.value = cur.to; }
+  if (latest) { fr.max = latest; to.max = latest; }
+  // 按月分析
+  var ms = d ? monthOptions(d.earliestDate, latest) : [], sel = $('#fMonth'), curM = cur && !S.all ? monthOfRange(cur.from, cur.to, latest) : null;
+  if (sel.dataset.sig !== ms.join(',')) { sel.innerHTML = '<option value="">选一个月…</option>' + ms.map(function (m){ return '<option value="' + m + '">' + m + '</option>'; }).join(''); sel.dataset.sig = ms.join(','); }
+  sel.value = curM || '';
+  // 粒度
+  Array.prototype.forEach.call(document.querySelectorAll('#grains button'), function (b){ b.classList.toggle('on', !!cur && cur.grain === b.dataset.k); b.disabled = !ready; });
+  // 星级
+  $('#starChips').innerHTML = ALL_STARS.map(function (s){ return '<button class="fchip' + (S.stars.indexOf(s) >= 0 ? ' on' : '') + '" data-act="star" data-s="' + s + '">' + s + '★</button>'; }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#starPresets button'), function (b){ b.classList.toggle('on', sameStars(S.stars, STAR_PRESETS[b.dataset.k])); });
+  $('#topicChip').innerHTML = S.topic ? '<span class="fchip on" data-act="topic-off" title="点一下取消主题筛选">主题：' + esc(S.topic) + ' <span class="x">×</span></span>' : '';
+  // 导出 / 新窗口
+  $('#expBtn').disabled = !ready || S.loading;
+  var ob = $('#openBtn'); ob.style.display = EMBED ? '' : 'none'; ob.href = BASE + 'negrev?' + queryOf(S);
+  // 顶栏
+  if (d) { $('#latest').textContent = d.latestDate || '—'; }
+  $('#bl').textContent = (S.data && S.data.boardLabel) ? ' · ' + S.data.boardLabel : '';
+  syncPicker();
+}
+
+function syncPicker(){
+  var pop = $('#pop'); pop.classList.toggle('open', S.pickOpen);
+  if (!S.pickOpen) return;
+  var q = S.pq.trim().toLowerCase(), draft = S.draft || [];
+  var rows = optionsOf().filter(function (o){ return !q || (o.asin + ' ' + (o.name || '') + ' ' + (o.brand || '')).toLowerCase().indexOf(q) >= 0; });
+  // 自家排前面，其次按当前勾选星级的条数
+  rows.sort(function (a, b){ return (b.own - a.own) || (b.picked - a.picked); });
+  var shown = rows.slice(0, 150);
+  $('#optlist').innerHTML = shown.length ? shown.map(function (o){
+    return '<label class="opt"><input type="checkbox" data-act="asin-chk" data-a="' + esc(o.asin) + '"' + (draft.indexOf(o.asin) >= 0 ? ' checked' : '') + '>'
+      + '<span class="nm">' + esc(o.name || o.asin) + ' <span class="as">' + esc(o.asin) + '</span></span>'
+      + (o.own ? '<span class="pill own">自家</span>' : '<span class="pill">' + esc(o.brand || '竞品') + '</span>')
+      + (o.capped ? '<span class="pill cap" title="采集撞顶：' + esc(o.horizon || '') + ' 之前的数据被截断">撞顶</span>' : '')
+      + '<span class="cnt" title="当前勾选星级（' + starsText(S.stars) + '）的条数，全部时间">' + fmtN(o.picked) + '</span></label>';
+  }).join('') : '<div class="empty" style="border:none">没有匹配的 ASIN</div>';
+  $('#pickNote').textContent = '已勾 ' + draft.length + ' 个' + (rows.length > shown.length ? ' · 只列前 150 个，请用上面的搜索缩小' : '') + ' · 不勾 = 全部';
+}
+
+function renderView(){
+  var v = $('#view'), d = S.data;
+  if (!d) {
+    v.innerHTML = S.err ? errHtml() : '<div class="empty">读取中…</div>';
+    return;
+  }
+  var h = '';
+  if (S.err) h += '<div class="banner warn"><div>' + errMsg() + ' <button class="btn sm" data-act="retry">重试</button></div></div>';
+  var s = d.summary, days = diffDays(d.params.from, d.params.to) + 1;
+  // 撞顶提醒：放在最前面，趋势和对比都受它影响
+  if (d.truncated && d.truncated.length) {
+    h += '<div class="banner warn"><div><b>有 ' + d.truncated.length + ' 个 ASIN 的数据前段不完整，趋势和对比只能参考：</b>'
+      + d.truncated.slice(0, 6).map(function (t){ return esc(t.name || t.asin) + '（' + t.asin + '，' + t.horizon + ' 之前被截断）'; }).join('、') + (d.truncated.length > 6 ? ' 等' : '')
+      + '。当前范围起点 ' + d.params.from + ' 早于它们的可靠起点，范围内偏少的那几天 / 几周 / 几个月，可能只是没采到。'
+      + qtip('原因：评论库按星级分档采集，每个 ASIN 每个星级最多采约 100 条，撞顶的 ASIN 更早的评论没采进来') + '</div></div>';
+  }
+  h += '<div class="' + (S.loading ? 'busy' : '') + '">';
+  // 概况
+  var prev = d.prev && d.prev.summary;
+  h += '<div class="kpis">'
+    + '<div class="kpi big"><div class="k">' + starsText(d.params.stars) + ' 评论条数</div><div class="v">' + fmtN(s.total) + '</div><div class="s">' + d.params.stars.map(function (x){ return x + '★ ' + fmtN(s.byStar[String(x)] || 0); }).join(' · ') + '</div></div>'
+    + '<div class="kpi"><div class="k">对比 ' + esc(prevLabel(d.prev)) + '</div>'
+    + (prev && d.prev.reliable !== false
+        ? '<div class="v">' + fmtN(prev.total) + '</div><div class="s">' + esc(deltaText(s.total, prev.total)) + '</div>'
+        : '<div class="v">—</div><div class="s">' + (prev ? '不比较：对比期里有 ' + d.prev.truncatedAsins + ' 个 ASIN 数据被截断' : '没有对比期') + '</div>')
+    + '</div>'
+    + '<div class="kpi"><div class="k">涉及 ASIN</div><div class="v">' + fmtN(s.asinCount) + '</div><div class="s">' + (S.asins.length ? '已选 ' + S.asins.length + ' 个' : '评论库共 ' + optionsOf().length + ' 个') + '</div></div>'
+    + '<div class="kpi"><div class="k">日均</div><div class="v">' + (days > 0 ? (s.total / days).toFixed(1) : '—') + '</div><div class="s">' + d.params.from + ' ~ ' + d.params.to + '（' + days + ' 天）</div></div>'
+    + '<div class="kpi"><div class="k">已标注主题</div><div class="v">' + (s.total ? Math.round(s.labeled / s.total * 100) : 0) + '%</div><div class="s">' + fmtN(s.labeled) + ' / ' + fmtN(s.total) + ' 条（主题分布只对这批算）</div></div>'
+    + '</div>';
+  h += '<div class="insight">' + esc(insightText(d)) + '<small>条数 = 评论库采到的【不同评论】的条数，不是亚马逊上的真实总数'
+    + qtip('条数 = 评论库采到的【不同评论】的条数，不是亚马逊上的真实总数（同一条评论挂在几个兄弟 ASIN 上只算一条）；看好评 / 差评占比请去看板的星级直方图。\n对比只报多少，不判好坏（同样的变化，对自家和对竞品是相反的意思）。') + '</small></div>';
+  // 图 + 右栏
+  h += '<div class="panel" style="margin-bottom:12px"><h2>按' + ({ day: '日', week: '周', month: '月' }[d.params.grain]) + '看走势' + qtip('点一根柱子，下钻到它那一段') + '</h2><div class="chartbox" id="chart"></div>'
+    + '<div class="legend">' + d.params.stars.map(function (x){ return '<span><i class="b' + x + '"></i>' + x + '★</span>'; }).join('') + '<span><svg width="14" height="10" style="vertical-align:-1px"><rect x="1" y="1" width="12" height="8" fill="none" stroke="currentColor" stroke-dasharray="3 2"/></svg> 不满整个周期</span></div></div>'
+    + '<div class="pair">' + asinPanel(d) + topicPanel(d) + '</div>';
+  // 明细
+  var total = d.itemsTotal, shown = S.items.length;
+  h += '<div class="panel"><h2>评论明细' + qtip('中文译文是评论库里存的机器翻译；点主题标签可以只看带这个主题的评论。') + ' <span class="note">共 ' + fmtN(total) + ' 条 · 已显示 ' + fmtN(shown) + ' · 评论日期新→旧</span></h2>'
+    + (shown ? '<div class="rvlist">' + S.items.map(cardHtml).join('') + '</div>' : '<div class="empty" style="border:none">这个范围里没有评论</div>')
+    + (shown < total ? '<div style="margin-top:10px;text-align:center"><button class="btn" data-act="more"' + (S.loading ? ' disabled' : '') + '>再加载 100 条（还有 ' + fmtN(total - shown) + ' 条）</button></div>' : '')
+    + '</div>';
+  h += '</div>';
+  v.innerHTML = h;
+  drawChart(d);
+}
+function errMsg(){ var e = S.err; return '没读到评论数据（<b>不是「没有评论」</b>）：' + esc((e && e.message) || String(e)); }
+function errHtml(){ return '<div class="empty">' + errMsg() + '<br><button class="btn" style="margin-top:10px" data-act="retry">重试</button></div>'; }
+
+function asinPanel(d){
+  var rows = d.byAsin || [], max = rows.length ? rows[0].n : 1, lim = S.moreAsin ? 60 : 12;
+  var h = '<div class="panel"><h2>按 ASIN' + qtip('点一行 = 只看它（再点一次加入多选）\n共享评论在每个 ASIN 下各算一次，所以各行之和会大于总条数') + '</h2><div class="rank">';
+  h += rows.slice(0, lim).map(function (a){
+    return '<div class="rk' + (S.asins.indexOf(a.asin) >= 0 ? ' on' : '') + '" data-act="asin-pick" data-a="' + esc(a.asin) + '" title="' + esc(a.asin) + '">'
+      + '<span class="nm">' + esc(a.name || a.asin) + (a.own ? ' <span class="pill own">自家</span>' : '') + (a.capped ? ' <span class="pill cap" title="采集撞顶：' + esc(a.horizon || '') + ' 之前被截断">撞顶</span>' : '') + '</span>'
+      + '<span class="n">' + fmtN(a.n) + '</span><span class="bar"><i style="width:' + Math.max(2, Math.round(a.n / max * 100)) + '%"></i></span></div>';
+  }).join('') || '<div class="faint">没有命中的 ASIN</div>';
+  h += '</div>' + (rows.length > 12 ? '<span class="more" data-act="more-asin">' + (S.moreAsin ? '收起' : '展开全部 ' + rows.length + ' 个') + '</span>' : '') + '</div>';
+  return h;
+}
+function topicPanel(d){
+  var rows = d.topTopics || [], max = rows.length ? rows[0].n : 1, s = d.summary;
+  var h = '<div class="panel"><h2>评论主题' + qtip('点一个 = 只看带它的评论') + '</h2><div class="rank">';
+  h += rows.map(function (t){
+    return '<div class="rk tp' + (S.topic === t.topic ? ' on' : '') + '" data-act="topic-pick" data-t="' + esc(t.topic) + '"><span class="nm">' + esc(t.topic) + '</span><span class="n">' + fmtN(t.n) + '</span>'
+      + '<span class="bar"><i style="width:' + Math.max(2, Math.round(t.n / max * 100)) + '%"></i></span></div>';
+  }).join('') || '<div class="faint">这个范围里没有已标注主题的评论</div>';
+  h += '</div><div class="hintline" style="margin:6px 0 0">数字 = 多少条评论提到（一条评论可以有几个主题），不是占比；只对已标注的 ' + fmtN(s.labeled) + ' / ' + fmtN(s.total) + ' 条算。</div></div>';
+  return h;
+}
+function cardHtml(r){
+  var n = Math.max(0, Math.min(5, r.rating | 0)), stars = '★'.repeat(n) + '☆'.repeat(5 - n);
+  return '<div class="rv"><div class="h"><span class="st s' + n + '">' + stars + '</span><span class="num">' + esc(r.date || '') + '</span>'
+    + '<span class="pr">' + esc(r.name || r.asin) + '</span>' + (r.own ? '<span class="pill own">自家</span>' : '') + '<span class="num faint">' + esc(r.asin) + '</span>'
+    + (r.asinCount > 1 ? '<span class="pill" title="同一条评论挂在好几个兄弟 ASIN 上（变体家族共享评论），这里只列一次，条数也只算一条">同款共 ' + r.asinCount + ' 个 ASIN</span>' : '')
+    + (r.variant ? '<span>' + esc(r.variant) + '</span>' : '') + (r.verified ? '<span>已验证购买</span>' : '') + (r.helpful ? '<span>' + r.helpful + ' 人觉得有用</span>' : '') + '</div>'
+    + (r.title ? '<div class="ti">' + esc(r.title) + '</div>' : '')
+    + (r.bodyZh ? '<div class="zh">' + esc(r.bodyZh) + '</div>' : '')
+    + ((r.topics && r.topics.length) ? '<div class="kw">' + r.topics.map(function (t){ return '<span data-act="topic-pick" data-t="' + esc(t) + '">' + esc(t) + '</span>'; }).join('') + '</div>' : '')
+    + (r.body ? '<details><summary>' + (r.bodyZh ? '英文原文' : '原文（暂无中文译文）') + '</summary><div class="en">' + esc(r.body) + '</div></details>' : '') + '</div>';
+}
+
+/* 手写 SVG 堆叠柱：宽度取容器实际宽度（文字不被拉伸），窗口变了重画。悬停 tooltip 用「鼠标相对容器」定位，不做 SVG 坐标换算。 */
+function drawChart(d){
+  var box = $('#chart'); if (!box) return;
+  var bk = d.buckets, stars = d.params.stars, W = Math.max(320, box.clientWidth || 700), H = 250, L = 38, R = 8, T = 10, B = 26;
+  var iw = W - L - R, ih = H - T - B, n = bk.length;
+  var top = niceMax(Math.max.apply(null, bk.map(function (b){ return b.total; }).concat([1])) * 1.05);
+  var step = iw / Math.max(1, n), bw = Math.max(2, Math.min(24, step * 0.6));   // 2026-12-03 hallmark：柱宽封顶 24px（原 46）
+  var y = function (v){ return T + ih - v / top * ih; };
+  var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="评论走势">';
+  var nt = [4, 5, 2, 1].filter(function (c){ return top / c === Math.floor(top / c); })[0] || 4;   // 刻度尽量落在整数上（50 → 每 10 一格，不是 12.5）
+  for (var k = 0; k <= nt; k++) { var gv = top * k / nt; s += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(gv) + '" y2="' + y(gv) + '"/><text class="axis" x="' + (L - 6) + '" y="' + (y(gv) + 4) + '" text-anchor="end">' + (gv >= 1000 ? (gv / 1000) + 'k' : Math.round(gv * 10) / 10) + '</text>'; }
+  var every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 62))));
+  bk.forEach(function (b, i){
+    var cx = L + step * i + step / 2, x0 = cx - bw / 2, acc = 0;
+    stars.forEach(function (st){
+      var v = b.byStar[String(st)] || 0; if (!v) return;
+      var h0 = v / top * ih;
+      s += '<rect class="b' + st + '" x="' + x0.toFixed(1) + '" y="' + (y(acc + v)).toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0.5, h0).toFixed(1) + '"/>';
+      acc += v;
+    });
+    if (b.partial) s += '<rect class="part" x="' + (x0 - 1).toFixed(1) + '" y="' + T + '" width="' + (bw + 2).toFixed(1) + '" height="' + ih + '"/>';
+    if (i % every === 0 || i === n - 1) s += '<text class="axis" x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(b.label) + '</text>';
+    s += '<rect class="hit" data-i="' + i + '" x="' + (L + step * i).toFixed(1) + '" y="' + T + '" width="' + step.toFixed(1) + '" height="' + ih + '"/>';
+  });
+  s += '</svg><div class="tip" id="tip"></div>';
+  box.innerHTML = s;
+  var tip = $('#tip');
+  box.onmousemove = function (ev){
+    var t = ev.target.closest && ev.target.closest('.hit'); if (!t) { tip.style.display = 'none'; return; }
+    var b = bk[+t.dataset.i], rc = box.getBoundingClientRect();
+    tip.innerHTML = '<b>' + esc(b.label) + '</b>' + (b.partial ? ' <span class="faint">不满整个周期</span>' : '') + '<br>' + b.from + (b.from !== b.to ? ' ~ ' + b.to : '')
+      + '<br>' + stars.map(function (x){ return x + '★ <b class="num">' + (b.byStar[String(x)] || 0) + '</b>'; }).join(' · ') + ' · 合计 <b class="num">' + b.total + '</b>';
+    tip.style.display = 'block';
+    var tx = ev.clientX - rc.left + 14, ty = ev.clientY - rc.top + 10;
+    tip.style.left = Math.min(tx, rc.width - tip.offsetWidth - 4) + 'px'; tip.style.top = Math.min(ty, rc.height - tip.offsetHeight - 4) + 'px';
+  };
+  box.onmouseleave = function (){ tip.style.display = 'none'; };
+  box.onclick = function (ev){
+    var t = ev.target.closest && ev.target.closest('.hit'); if (!t) return;
+    var b = bk[+t.dataset.i], g = d.params.grain;
+    change({ from: b.from, to: b.to, all: false, grain: g === 'month' ? 'day' : g === 'week' ? 'day' : g });   // 月 / 周下钻到「天」；已经是天就只是把明细限定到这一天
+  };
+}
+var rzT; if (window.ResizeObserver) new ResizeObserver(function (){ clearTimeout(rzT); rzT = setTimeout(function (){ if (S.data) drawChart(S.data); }, 120); }).observe(document.body);
+
+/* ───────── 差评提醒名单（所有人能看；只有管理员能改，服务端再把一道门） ───────── */
+var A = { subs: null, me: null, err: null, loading: true, q: '', res: null, scope: 'own', busy: false };
+function loadSubs(){
+  call('api/negrev/subscribers').then(function (d){
+    A.subs = (d && d.items) || []; A.me = (d && d.me) || null; A.err = (d && d.error) || null; A.loading = false; renderAlerts();
+  }).catch(function (e){ A.loading = false; A.err = '提醒名单没读到：' + ((e && e.message) || e); renderAlerts(); });
+}
+function nameOfAsin(a){ return asinLabel(a); }
+function nmOf(o){ if (typeof o === 'string') return o; return (o && (o.zh_cn || o.en_us)) || '（没有名字）'; }
+function scopeLabel(sub){ return scopeText(sub, nameOfAsin); }
+function renderAlerts(){
+  var box = $('#alerts'); if (!box) return;
+  var admin = !!(A.me && A.me.isAdmin);
+  var h = '<div class="panel"><h2>差评提醒' + qtip('新差评（1–3★）入库后，机器人在群里 @ 下面的人；没有新差评那天不发') + '</h2>';
+  if (A.loading) h += '<div class="faint">读取中…</div>';
+  else if (A.err && !(A.subs && A.subs.length)) h += '<div class="banner warn"><div>' + esc(A.err) + ' <button class="btn sm" data-act="subs-retry">重试</button></div></div>';
+  else {
+    var subs = A.subs || [], mine = A.me && A.me.subscribed;
+    h += '<div class="hintline" style="margin:0 0 6px">' + (mine ? '你在提醒名单里。' : '你不在提醒名单里。') + (admin ? '' : '要加人 / 改范围，请找管理员。') + '　现在 ' + subs.length + ' 人。</div>';
+    h += subs.length ? subs.map(function (s){
+      return '<div class="subrow"><span class="who">' + esc(s.userName || ('账号 ' + s.userId)) + '</span><span class="sc">' + esc(scopeLabel(s)) + '</span>'
+        + (admin ? '<select class="sel" data-act="sub-scope" data-id="' + esc(s.id) + '" data-u="' + esc(s.userId) + '" data-n="' + esc(s.userName || '') + '"><option value="">改范围…</option><option value="own">自家产品全部</option><option value="all">自家 + 竞品全部</option><option value="asins">当前选中的 ' + S.asins.length + ' 个 ASIN</option></select>'
+          + '<button class="btn sm" data-act="sub-del" data-id="' + esc(s.id) + '" data-n="' + esc(s.userName || s.userId) + '">移出</button>' : '') + '</div>';
+    }).join('') : '<div class="faint">还没有人。</div>';
+    if (admin) h += subAddHtml();
+  }
+  box.innerHTML = h + '</div>';
+}
+function subAddHtml(){
+  var items = A.res ? (((A.res.result || {}).userResult || {}).items || []) : null;
+  var res = items === null ? '' : '<div class="res">' + (items.length ? items.map(function (x){
+    return '<div class="it"><span>' + esc(nmOf(x.name)) + '<small>' + esc(x.department ? nmOf(x.department.name) : '') + '</small></span><button class="btn sm pri" data-act="sub-add" data-id="' + esc(x.userID) + '" data-n="' + esc(nmOf(x.name)) + '">加入名单</button></div>';
+  }).join('') : '<div class="it faint">没搜到「' + esc(A.q) + '」</div>') + '</div>';
+  return '<div class="subadd"><div class="flab" style="margin-bottom:4px">加人（只有管理员能加）</div>'
+    + '<div class="scopes"><span class="faint">他盯：</span>'
+    + '<label><input type="radio" name="scope" value="own"' + (A.scope === 'own' ? ' checked' : '') + ' data-act="sub-sc"> 自家产品全部</label>'
+    + '<label><input type="radio" name="scope" value="asins"' + (A.scope === 'asins' ? ' checked' : '') + ' data-act="sub-sc"> 当前选中的 ' + S.asins.length + ' 个 ASIN（先在上面的 ASIN 筛选里选）</label>'
+    + '<label><input type="radio" name="scope" value="all"' + (A.scope === 'all' ? ' checked' : '') + ' data-act="sub-sc"> 自家 + 竞品全部</label></div>'
+    + '<input class="inp" id="subq" placeholder="搜人，点「加入名单」" autocomplete="off" value="' + esc(A.q) + '">' + res + '</div>';
+}
+var subT;
+function subSearch(q){
+  A.q = q; clearTimeout(subT);
+  if (!q.trim()) { A.res = null; renderAlerts(); var i0 = $('#subq'); if (i0) i0.focus(); return; }
+  subT = setTimeout(function (){
+    call('api/role_manager/search', { method: 'POST', body: { query: q.trim(), pageSize: 8, includeExternalUser: false, includeExternalGroup: false } }).then(function (r){
+      if (A.q !== q) return;      // 回包时输入框已经变了，丢掉旧结果
+      A.res = r || { result: {} }; renderAlerts(); var i1 = $('#subq'); if (i1) { i1.focus(); i1.setSelectionRange(q.length, q.length); }
+    }).catch(function (e){ toast('搜人失败：' + ((e && e.message) || e)); });
+  }, 300);
+}
+function subWrite(path, opt, okMsg){
+  if (A.busy) { toast('上一个修改还在保存，稍等一下'); return; }
+  A.busy = true;
+  call(path, opt).then(function (){ toast(okMsg); A.q = ''; A.res = null; return call('api/negrev/subscribers').then(function (d){ A.subs = (d && d.items) || []; A.me = (d && d.me) || A.me; A.err = (d && d.error) || null; }); })
+    .catch(function (e){ toast('没保存成功：' + ((e && e.message) || e)); })
+    .then(function (){ A.busy = false; renderAlerts(); });
+}
+/* 一个人要盯「当前选中的 ASIN」时，没选 ASIN 不能提交（服务端也会拦，这里先说人话） */
+function scopeBody(scope){
+  if (scope === 'asins' && !S.asins.length) { toast('先在上面的「ASIN」里选好要盯的 ASIN'); return null; }
+  return { scope: scope, asins: scope === 'asins' ? S.asins.slice() : [] };
+}
+
+/* ───────── 导出 ───────── */
+function exportXlsx(){
+  var b = $('#expBtn'); if (b.disabled) return;
+  b.disabled = true; var old = b.innerHTML; b.textContent = '正在生成…';
+  call('api/negrev/export?' + queryOf(S), { blob: true, timeout: 90000 }).then(function (r){
+    if (/json|text\/html/i.test(r.type)) throw new Error('服务端没有返回 Excel 文件');
+    var name = '评论.xlsx', m = /filename\*=UTF-8''([^;]+)/i.exec(r.cd); if (m) { try { name = decodeURIComponent(m[1]); } catch (e) {} }
+    var a = document.createElement('a'); a.href = URL.createObjectURL(r.blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function (){ URL.revokeObjectURL(a.href); }, 1500);
+    toast('已导出：' + name);
+  }).catch(function (e){ toast('导出失败：' + ((e && e.message) || e)); })
+    .then(function (){ b.innerHTML = old; b.disabled = !S.data || S.loading; });
+}
+
+/* ───────── 交互（事件委托） ───────── */
+document.addEventListener('click', function (e){
+  var t = e.target.closest('[data-act]');
+  if (S.pickOpen && !e.target.closest('.pickwrap')) { S.pickOpen = false; syncPicker(); }
+  if (!t) return;
+  var a = t.dataset.act, d = S.data;
+  if (a === 'pick-toggle') { S.pickOpen = !S.pickOpen; if (S.pickOpen) { S.draft = S.asins.slice(); S.pq = ''; $('#pq').value = ''; } syncPicker(); if (S.pickOpen) $('#pq').focus(); }
+  else if (a === 'pick-cancel') { S.pickOpen = false; syncPicker(); }
+  else if (a === 'pick-clear') { S.draft = []; syncPicker(); }
+  else if (a === 'pick-own') { S.draft = optionsOf().filter(function (o){ return o.own; }).map(function (o){ return o.asin; }); syncPicker(); }
+  else if (a === 'pick-comp') { S.draft = optionsOf().filter(function (o){ return !o.own; }).map(function (o){ return o.asin; }); syncPicker(); }
+  else if (a === 'pick-apply') { S.pickOpen = false; var dr = S.draft || []; change({ asins: dr.length >= optionsOf().length ? [] : dr }); }
+  else if (a === 'asin-chk') { var as = t.dataset.a, i = S.draft.indexOf(as); if (t.checked && i < 0) S.draft.push(as); if (!t.checked && i >= 0) S.draft.splice(i, 1); syncPicker(); }
+  else if (a === 'asin-off') change({ asins: S.asins.filter(function (x){ return x !== t.dataset.a; }) });
+  else if (a === 'asin-pick') { var p = t.dataset.a; change({ asins: S.asins.indexOf(p) >= 0 ? S.asins.filter(function (x){ return x !== p; }) : (e.shiftKey || e.ctrlKey || e.metaKey ? S.asins.concat([p]) : (S.asins.length === 1 ? S.asins.concat([p]) : [p])) }); }
+  else if (a === 'topic-pick') change({ topic: S.topic === t.dataset.t ? null : t.dataset.t });
+  else if (a === 'topic-off') change({ topic: null });
+  else if (a === 'preset' && d) { var r = presetRange(t.dataset.k, d.latestDate, d.earliestDate); if (r) change({ from: r.from, to: r.to, all: !!r.all, grain: null }); }
+  else if (a === 'grain') change({ grain: t.dataset.k });
+  else if (a === 'star') { var s0 = +t.dataset.s, ss = S.stars.slice(), j = ss.indexOf(s0); if (j >= 0) { if (ss.length === 1) { toast('至少留一个星级'); return; } ss.splice(j, 1); } else ss.push(s0); change({ stars: ss.sort() }); }
+  else if (a === 'star-preset') { var sp = STAR_PRESETS[t.dataset.k]; if (sp) change({ stars: sp.slice() }); }
+  else if (a === 'reset') change({ asins: [], from: null, to: null, all: false, stars: ALL_STARS.slice(), grain: null, topic: null });
+  else if (a === 'retry') load(false);
+  else if (a === 'more') load(true);
+  else if (a === 'more-asin') { S.moreAsin = !S.moreAsin; renderView(); }
+  else if (a === 'subs-retry') { A.loading = true; A.err = null; renderAlerts(); loadSubs(); }
+  else if (a === 'sub-sc') { A.scope = t.value; renderAlerts(); }
+  else if (a === 'sub-add') {
+    var sb = scopeBody(A.scope); if (!sb) return;
+    subWrite('api/negrev/subscribers', { method: 'POST', body: { userId: t.dataset.id, userName: t.dataset.n, scope: sb.scope, asins: sb.asins } }, '已把「' + t.dataset.n + '」加入提醒名单');
+  }
+  else if (a === 'sub-del') {
+    if (!window.confirm('把「' + t.dataset.n + '」移出差评提醒名单？移出后他不再被 @。')) return;
+    subWrite('api/negrev/subscribers/' + encodeURIComponent(t.dataset.id), { method: 'DELETE' }, '已把「' + t.dataset.n + '」移出提醒名单');
+  }
+});
+document.addEventListener('input', function (e){
+  if (e.target.id === 'pq') { S.pq = e.target.value; syncPicker(); }
+  else if (e.target.id === 'subq') subSearch(e.target.value);
+});
+document.addEventListener('change', function (e){
+  var id = e.target.id;
+  if (e.target.dataset && e.target.dataset.act === 'sub-scope') {     // 提醒名单里某个人「改范围…」
+    var sc = e.target.value; if (!sc) return;
+    var sbd = scopeBody(sc); if (!sbd) { e.target.value = ''; return; }
+    subWrite('api/negrev/subscribers', { method: 'POST', body: { userId: e.target.dataset.u, userName: e.target.dataset.n, scope: sbd.scope, asins: sbd.asins } }, '已改范围');
+    return;
+  }
+  if (id === 'fFrom' || id === 'fTo') {
+    var f = $('#fFrom').value, t = $('#fTo').value;
+    if (!f || !t) return;
+    if (f > t) { toast('开始日期不能晚于结束日期'); return; }
+    change({ from: f, to: t, all: false, grain: null });
+  } else if (id === 'fMonth') {
+    var m = e.target.value; if (!m || !S.data) return;
+    var ms = m + '-01', me = monthEnd(ms), latest = S.data.latestDate;
+    change({ from: ms, to: latest && me > latest ? latest : me, all: false, grain: 'day' });   // 分析一个月：默认按天看
+  }
+});
+document.addEventListener('keydown', function (e){ if (e.key === 'Escape' && S.pickOpen) { S.pickOpen = false; syncPicker(); } });
+$('#expBtn').onclick = exportXlsx;
+
+paint();
+load(false);
+loadSubs();
+})();
+</script>
+</body>
+</html>

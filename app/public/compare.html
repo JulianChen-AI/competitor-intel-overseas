@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>目标市场对比 · 竞品情报台</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/icons.css">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/insight-wayfind.css">
+<link rel="stylesheet" href="/compare.css">
+<script src="/demo-badge.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <!-- 跟看板侧栏一一对应（看板侧栏是 board-config 下发的部门 + 负责人），点了回到看板对应视图 -->
+    <div class="brand"><div class="logo"><i class="lic lic-radar-2"></i></div><div><b>竞品情报台</b><small>Competitor Intel</small></div></div>
+    <div class="nav-g">出海 <span class="new">NEW</span></div>
+    <a class="nav-i" href="/insight"><i class="lic lic-world-search"></i>出海洞察</a>
+    <a class="nav-i on" href="/compare"><i class="lic lic-git-compare"></i>目标市场对比</a>
+    <div class="nav-g">运营部</div>
+    <a class="nav-i" href="/?owner=林晓"><span class="av">林</span>林晓<span class="cnt">4</span></a>
+    <a class="nav-i" href="/?owner=周明"><span class="av">周</span>周明<span class="cnt">22</span></a>
+    <a class="nav-i" href="/?owner=许然"><span class="av">许</span>许然<span class="cnt">52</span></a>
+    <a class="nav-i" href="/?owner=苏青"><span class="av">苏</span>苏青<span class="cnt">14</span></a>
+    <a class="nav-i" href="/?owner=何川"><span class="av">何</span>何川<span class="cnt">3</span></a>
+    <a class="nav-i" href="/?view=cmp"><i class="lic lic-arrows-diff"></i>产品对比</a>
+    <a class="nav-i" href="/?view=replenish"><i class="lic lic-package"></i>销量与补货</a>
+    <a class="nav-i" href="/profit"><i class="lic lic-coin"></i>单品利润测算</a>
+    <div class="nav-g">产品部</div>
+    <a class="nav-i" href="/?view=pd"><i class="lic lic-lock-square"></i>门锁产品经理</a>
+    <a class="nav-i" href="/?view=pdcmp"><i class="lic lic-arrows-diff"></i>产品对比</a>
+    <div class="nav-g">市场部</div>
+    <a class="nav-i" href="/?view=casewall"><i class="lic lic-photo-star"></i>优质案例库</a>
+    <div class="nav-g">工作流</div>
+    <a class="nav-i" href="/?view=mktrequest"><i class="lic lic-clipboard-list"></i>需求与交付</a>
+    <a class="nav-i" href="/?view=mktstudio"><i class="lic lic-brush"></i>创意工作台</a>
+    <div class="nav-g">公共</div>
+    <a class="nav-i" href="/?view=nr"><i class="lic lic-rocket"></i>新品雷达</a>
+    <a class="nav-i" href="/?view=catTrend"><i class="lic lic-chart-line"></i>类目趋势（新品榜）</a>
+    <div class="nav-g">广告</div>
+    <a class="nav-i" href="/?view=adAdvice"><i class="lic lic-target-arrow"></i>广告建议（自家 K10）</a>
+    <a class="nav-i" href="/?view=kwSerp"><i class="lic lic-search"></i>核心词搜索位</a>
+    <a class="nav-i" href="/?view=extRecon"><i class="lic lic-satellite"></i>竞品站外情报</a>
+    <div class="nav-g">客服部</div>
+    <a class="nav-i" href="/?view=cs"><i class="lic lic-headset"></i>客服问题</a>
+  </aside>
+
+  <main class="main">
+    <header class="hero" id="hero"></header>
+    <div class="wrap" id="app"><div class="card" style="padding:16px">读取中…</div></div>
+  </main>
+</div>
+<div class="mask" id="mask"></div>
+<aside class="drawer" id="drawer" aria-label="原文"></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+// 目标市场对比：同一款锁 → 美国 / 越南两地买家下单前的顾虑 → 两张首图该讲什么
+// 流程：研究范围 → 从知乎挑值得追问的问题 → 两地发言（原文 / 释义 / 角色 / 地区 / 链接）→ 按场景对比 → 采纳生成两地首图简报 → 核对自家规格 → 送到素材工作台
+// 数据：/api/compare/<id>，12-06 采集时存好的（知乎搜索 / 全网搜索 / 直答 + 亚马逊评论库 + 越南论坛检索）；页面只读，不现场调接口
+// 「采纳 / 填规格 / 送任务」只存在本机浏览器（localStorage）：演示版不写数据库
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var ID = (new URLSearchParams(location.search).get('id') || 'teeho-us-vn').replace(/[^a-z0-9-]/g, '');
+  var LS = 'cmp:' + ID + ':';
+  var load = function (k, d) { try { var v = JSON.parse(localStorage.getItem(LS + k)); return v == null ? d : v; } catch (e) { return d; } };
+  var save = function (k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch (e) {} };
+
+  var D = null, EV = {}, MK = {};
+  var S = { qs: null, scene: 'all', evTab: 'us', adopted: load('adopted', null), specs: load('specs', {}), tasks: load('tasks', []) };
+
+  var MCOL = { us: '#1f4fd8', vn: '#0f8a5f', cn: 'oklch(57% 0.2 258)', both: 'oklch(52% 0.22 295)' };
+  var mName = function (m) { return m === 'us' ? '美国' : m === 'vn' ? '越南' : m === 'cn' ? '知乎线索' : '综合'; };
+  var sceneName = function (id) { var s = D.scenes.filter(function (x) { return x.id === id; })[0]; return s ? s.name : id; };
+  var recKey = function (scene) { return scene === 'rent' ? 'rent' : 'own'; };
+
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast._t); toast._t = setTimeout(function () { el.classList.remove('on'); }, 3200); }
+
+  /* ── 依据小标签：点开看原文 ── */
+  function evChip(id) {
+    var e = EV[id]; if (!e) return '';
+    var who = e.market === 'cn' ? '知乎' : e.market === 'both' ? '直答' : mName(e.market);
+    var label = e.platform.split(' · ')[0] + (e.role ? ' · ' + e.role.split('（')[0] : '');
+    return '<button class="evc" data-ev="' + esc(id) + '" title="看原文"><span class="dot" style="background:' + MCOL[e.market] + '"></span>' + esc(who) + ' · ' + esc(label) + (e.fidelity !== '原文' ? ' · ' + esc(e.fidelity) : '') + '</button>';
+  }
+  function fid(f) { return '<span class="fid f-' + esc(f) + '">' + esc(f) + '</span>'; }
+
+  /* ── 页头 ── */
+  function hero() {
+    var p = D.product;
+    $('#hero').innerHTML =
+      '<div class="crumb"><a href="/" style="color:inherit;text-decoration:none"><i class="lic lic-radar-2"></i> 竞品情报台</a> <i class="lic lic-chevron-right"></i> 出海 <i class="lic lic-chevron-right"></i> 目标市场对比</div>'
+      + '<h1>' + esc(D.title) + ' <span class="arrow">→</span> 美国 · 越南<span class="kind">赛期新做</span></h1>'
+      + '<p>' + esc(D.lead) + '</p>'
+      + '<div class="ctl"><span class="pill"><i class="lic lic-lock-square"></i>研究：' + esc(p.research.name) + '（' + esc(p.research.kind) + '）</span>'
+      + '<span class="pill"><i class="lic lic-package"></i>拟出海：' + esc(p.ours.name) + '</span>'
+      + '<a class="btn ghost" href="/insight?id=' + esc(p.research.insightId) + '"><i class="lic lic-arrow-left"></i>回到出海洞察（美国）</a>'
+      + '<a class="btn ghost" href="#how"><i class="lic lic-route"></i>怎么做的</a></div>'
+      + '<nav class="cmp-steps">' + [['s1', '研究范围'], ['s2', '知乎发现问题', 1], ['s3', '两地发言'], ['s4', '目标市场对比'], ['s5', '首图简报'], ['s6', '素材工作台']].map(function (s, i) {
+        return '<a href="#' + s[0] + '"' + (s[2] ? ' class="zh"' : '') + '><i>' + (i + 1) + '</i>' + s[1] + '</a>';
+      }).join('') + '</nav>';
+    document.title = '目标市场对比 · ' + p.research.name;
+  }
+
+  /* ── 指标 ── */
+  function kpis() {
+    var us = D.evidence.filter(function (e) { return e.market === 'us'; }).length;
+    var vn = D.evidence.filter(function (e) { return e.market === 'vn'; }).length;
+    var cn = D.evidence.filter(function (e) { return e.market === 'cn'; }).length;
+    var pend = pendingSpecs().length;
+    return '<div class="kpis">'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-brand-zhihu"></i>知乎问题线索</div><div class="v num">' + D.questions.length + '</div><div class="s">已选 ' + S.qs.length + ' 个 · ' + cn + ' 条知乎原文</div></div>'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-arrows-exchange"></i>两地发言</div><div class="v num">' + (us + vn) + '</div><div class="s">美国 ' + us + ' · 越南 ' + vn + '</div></div>'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-checklist"></i>市场结论</div><div class="v num">' + D.findings.length + '</div><div class="s">每条都能点回原文</div></div>'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-file-certificate"></i>待核实规格</div><div class="v num">' + pend + '</div><div class="s">' + (pend ? '简报里有承诺还没核实' : '简报里的承诺都核实了') + '</div></div>'
+      + '</div>';
+  }
+
+  /* ── 1 研究范围 ── */
+  function s1() {
+    var p = D.product;
+    return '<div class="sec" id="s1"><span class="no">1</span><h2>研究范围</h2><small>一个商品、两个市场、一个要回答的问题</small></div>'
+      + '<div class="scope">'
+      + '<div><div class="lab"><i class="lic lic-package"></i>拟出海商品</div><div class="big">' + esc(p.ours.name) + '</div><div class="muted">' + esc(p.ours.kind) + ' · 规格 ' + esc(p.ours.specVersion) + '</div>'
+      + '<div class="lab" style="margin-top:12px"><i class="lic lic-lock-square"></i>竞品参照（美国已在卖）</div><div>' + esc(p.research.name) + ' · ' + esc(p.research.asin) + '</div><div class="muted">' + esc(p.research.price) + ' · 评论 ' + p.research.reviews + ' 条</div></div>'
+      + '<div><div class="lab"><i class="lic lic-flag"></i>目标市场</div>' + D.markets.map(function (m) {
+        return '<div style="display:flex;gap:8px;align-items:center;margin:6px 0"><span class="tag ' + m.id + '">' + esc(m.name) + '</span><span class="muted">' + esc(m.channel) + ' · ' + esc(m.lang) + '</span></div>';
+      }).join('') + '<div class="q">' + esc(D.question) + '</div></div>'
+      + '<div><div class="lab"><i class="lic lic-list-search"></i>研究资料</div>'
+      + '<div style="margin:6px 0"><span class="tag cn">主 · 知乎</span> 找「该追问什么」：提问、回答、经验分享</div>'
+      + '<div style="margin:6px 0"><span class="tag us">美国</span> 亚马逊买家评论（TEEHO 评论库）</div>'
+      + '<div style="margin:6px 0"><span class="tag vn">越南</span> VOZ / Tinhte 论坛、本地锁匠和卖家、知乎上的越南经销商亲历</div>'
+      + '<div class="muted" style="margin-top:8px;font-size:var(--text-xs)">' + esc(D.generatedBy) + '</div></div>'
+      + '<div class="rule"><i class="lic lic-info-circle"></i> 证据规则：' + esc(D.rule) + '</div>'
+      + '</div>';
+  }
+
+  /* ── 2 知乎发现问题 ── */
+  function s2() {
+    return '<div class="sec" id="s2"><span class="no">2</span><h2>从知乎找到值得追问的问题</h2><small>勾选要带到两地去核对的问题，下面的发言、对比、简报都跟着变</small></div>'
+      + '<div class="qs">' + D.questions.map(function (q) {
+        var on = S.qs.indexOf(q.id) >= 0;
+        return '<div class="qc' + (on ? ' on' : '') + '" data-q="' + q.id + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
+          + '<div class="hd"><span class="box">' + (on ? '<i class="lic lic-check"></i>' : '') + '</span><div><div class="qt">' + esc(q.q) + '</div></div></div>'
+          + '<div class="from">' + esc(q.from) + '</div>'
+          + '<div class="zs">' + q.zhihu.map(function (zid) {
+            var e = EV[zid]; if (!e) return '';
+            return '<a class="zsrc" href="' + esc(e.url) + '" target="_blank" rel="noopener" data-stop="1" title="' + esc(e.title) + '"><span class="zl">知</span><span class="tt">' + esc(e.title) + '</span><span class="muted">' + esc((e.author || '').split('（')[0]) + ' · ' + esc(e.role) + '</span><i class="lic lic-external-link"></i></a>';
+          }).join('') + '</div>'
+          + '<div class="verify"><b>到两地去核对：</b>' + esc(q.verify) + '</div></div>';
+      }).join('') + '</div>';
+  }
+
+  /* ── 3 两地发言 ── */
+  function evCard(e) {
+    var used = D.findings.filter(function (f) { return f.evidence.indexOf(e.id) >= 0; }).length;
+    var urls = e.urls || (e.url ? [e.url] : []);
+    var isLatin = e.lang === '英语' || e.lang === '越南语';
+    return '<div class="ev" id="ev-' + esc(e.id) + '">'
+      + '<div class="m"><span class="tag ' + (e.market === 'both' ? 'ink' : e.market) + '">' + esc(e.market === 'vn' && e.viaZhihu ? '越南 · 经知乎' : mName(e.market)) + '</span><span class="tag">' + esc(e.role) + '</span>' + fid(e.fidelity)
+      + '<span>' + esc(e.platform) + '</span>' + (e.region ? '<span>· ' + esc(e.region) + '</span>' : '') + (e.date ? '<span>· ' + esc(e.date) + '</span>' : '') + (e.helpful ? '<span>· ' + e.helpful + ' 人觉得有用</span>' : '') + '</div>'
+      + (e.title ? '<div style="font-weight:700">' + esc(e.title) + '</div>' : '')
+      + '<div class="o' + (isLatin ? ' lat' : '') + '">' + (isLatin ? '“' + esc(e.original) + '”' : esc(e.original)) + '</div>'
+      + (e.zh ? '<div class="z"><span class="muted">中文释义 · </span>' + esc(e.zh) + '</div>' : '')
+      + (e.note ? '<div class="note"><i class="lic lic-info-circle"></i> ' + esc(e.note) + '</div>' : '')
+      + '<div class="ft">' + urls.map(function (u, i) { return '<a href="' + esc(u) + '" target="_blank" rel="noopener">看原文' + (urls.length > 1 ? ' ' + (i + 1) : '') + ' <i class="lic lic-external-link"></i></a>'; }).join('')
+      + (!urls.length ? '<span class="muted">' + (e.market === 'both' ? '直答全文见出海洞察页' : '无公开链接') + '</span>' : '')
+      + '<span class="ref">被 ' + used + ' 条结论引用</span></div></div>';
+  }
+  function evVisible(e) {
+    return e.questions.some(function (q) { return S.qs.indexOf(q) >= 0; }) && (S.scene === 'all' || e.scenes.indexOf(S.scene) >= 0);
+  }
+  function s3() {
+    var tabs = [['us', '美国'], ['vn', '越南'], ['cn', '知乎线索 · 直答']];
+    var list = D.evidence.filter(function (e) { return (S.evTab === 'cn' ? (e.market === 'cn' || e.market === 'both') : e.market === S.evTab) && evVisible(e); });
+    var n = function (k) { return D.evidence.filter(function (e) { return (k === 'cn' ? (e.market === 'cn' || e.market === 'both') : e.market === k) && evVisible(e); }).length; };
+    return '<div class="sec" id="s3"><span class="no">3</span><h2>两地发言</h2><small>一段讨论拆成一条条发言：提问者和回复者分开，卖家说的不当买家证据</small></div>'
+      + '<div class="evtabs">' + tabs.map(function (t) { return '<button data-evtab="' + t[0] + '"' + (S.evTab === t[0] ? ' class="on"' : '') + '>' + t[1] + ' · ' + n(t[0]) + '</button>'; }).join('') + '</div>'
+      + (list.length ? '<div class="evs">' + list.map(evCard).join('') + '</div>' : '<div class="card empty">当前勾选的问题 / 场景下没有这一侧的发言</div>');
+  }
+
+  /* ── 4 目标市场对比 ── */
+  function findingsFor(m) {
+    return D.findings.filter(function (f) { return f.market === m && S.qs.indexOf(f.question) >= 0 && (S.scene === 'all' ? f.scenes.indexOf('all') >= 0 || f.scenes.indexOf('own') >= 0 : f.scenes.indexOf(S.scene) >= 0); });
+  }
+  function recFor(m) { return D.recs[m][recKey(S.scene)]; }
+  function col(m) {
+    var mk = MK[m], ctx = D.context[m][S.scene], fs = findingsFor(m), r = recFor(m);
+    return '<div class="col"><div class="ch"><span class="sw" style="background:' + mk.color + '"></span><b>' + esc(mk.name) + '</b><span class="muted">' + esc(mk.en) + ' · ' + esc(mk.channel) + '</span></div>'
+      + '<div class="row"><div class="lab"><i class="lic lic-home"></i>使用场景</div>' + esc(ctx.scene) + '</div>'
+      + '<div class="row"><div class="lab"><i class="lic lic-message-circle-question"></i>购买前要确认</div><b>' + esc(ctx.confirm) + '</b></div>'
+      + '<div class="row"><div class="lab"><i class="lic lic-checklist"></i>结论 · ' + fs.length + ' 条（点标签看原文）</div>'
+      + (fs.length ? fs.map(function (f) {
+        return '<div class="find"><div class="t">' + esc(f.text) + '</div><div class="fm"><span class="str s-' + esc(f.strength) + '">证据' + esc(f.strength) + '</span>' + f.evidence.map(evChip).join('') + '</div></div>';
+      }).join('') : '<div class="muted">勾选的问题在这个场景下还没有结论</div>') + '</div>'
+      + '<div class="row"><div class="lab"><i class="lic lic-photo"></i>值得测试的首图</div><div class="rec"><div class="rt">' + esc(r.title) + '</div><div>' + esc(r.goal) + '</div>'
+      + '<ul>' + r.picture.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>'
+      + '<div class="cp"><div>' + esc(r.copy.text) + '</div><div class="zhc">' + esc(r.copy.lang) + '文案 · ' + esc(r.copy.zh) + (r.copy.lang === '越南语' ? ' · 需母语者校对' : '') + '</div></div></div></div>'
+      + '</div>';
+  }
+  function s4() {
+    var com = D.common.filter(function (c) { return c.scenes.indexOf(S.scene) >= 0; });
+    var ad = S.adopted;
+    return '<div class="sec" id="s4"><span class="no">4</span><h2>美国与越南 · 目标市场对比</h2><small>同一套问题、同一个场景条件，两边并排看</small></div>'
+      + '<div class="scenes" role="tablist">' + D.scenes.map(function (s) { return '<button role="tab" data-scene="' + s.id + '"' + (S.scene === s.id ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + '>' + esc(s.name) + '</button>'; }).join('') + '</div>'
+      + '<div class="muted" style="font-size:var(--text-xs);margin-top:6px">' + esc((D.scenes.filter(function (x) { return x.id === S.scene; })[0] || {}).desc || '') + '</div>'
+      + '<div class="vs" id="vs">' + col('us') + col('vn') + '</div>'
+      + com.map(function (c) { return '<div class="common"><i class="lic lic-arrows-exchange"></i><div><b>两地共同顾虑</b> · ' + esc(c.text) + '<div class="fm" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + c.evidence.map(evChip).join('') + '</div></div></div>'; }).join('')
+      + '<div class="adopt"><button class="btn lime" id="adoptBtn"><i class="lic lic-sparkles"></i>采纳这两条建议，生成首图简报</button>'
+      + (ad ? '<span class="muted">已采纳：' + esc(sceneName(ad.scene)) + ' · ' + esc(ad.at) + (ad.scene !== S.scene ? ' <span class="tag warn">场景变了，重新采纳会生成新版本</span>' : '') + '</span>' : '<span class="muted">换场景看看建议怎么变，再采纳</span>') + '</div>';
+  }
+
+  /* ── 5 首图简报 + 规格核对 ── */
+  var specOf = function (id) { return D.specs.filter(function (s) { return s.id === id; })[0]; };
+  function briefs() {
+    if (!S.adopted) return [];
+    return ['us', 'vn'].map(function (m) {
+      var r = D.recs[m][recKey(S.adopted.scene)];
+      var qsKey = S.adopted.qs.slice().sort().join('+');
+      var missing = r.specs.filter(function (id) { return !(S.specs[id] || '').trim(); });
+      return { id: 'B-' + m.toUpperCase() + '-' + recKey(S.adopted.scene).toUpperCase() + '-' + S.adopted.qs.length + 'Q', market: m, scene: S.adopted.scene, qs: S.adopted.qs, qsKey: qsKey, rec: r, missing: missing };
+    });
+  }
+  function pendingSpecs() {
+    var need = {};
+    briefs().forEach(function (b) { b.missing.forEach(function (id) { need[id] = 1; }); });
+    if (!S.adopted) ['us', 'vn'].forEach(function (m) { D.recs[m][recKey(S.scene)].specs.forEach(function (id) { if (!(S.specs[id] || '').trim()) need[id] = 1; }); });
+    return Object.keys(need);
+  }
+  function s5() {
+    var h = '<div class="sec" id="s5"><span class="no">5</span><h2>首图简报</h2><small>采纳后生成；写进图里的每个承诺都要对上一项自家规格</small></div>';
+    var bs = briefs();
+    if (!bs.length) return h + '<div class="card empty">还没采纳。在上面第 4 步选好场景，点「采纳这两条建议」就会生成美国、越南两份简报。</div>';
+    h += '<div class="briefs">' + bs.map(function (b) {
+      var mk = MK[b.market], r = b.rec, ok = !b.missing.length;
+      return '<div class="brief"><div class="bh"><span class="tag ' + b.market + '">' + esc(mk.name) + '</span><b>' + esc(r.title) + '</b><span class="tag">' + esc(sceneName(b.scene)) + '</span><span class="id">' + esc(b.id) + ' · v1</span></div>'
+        + '<div class="bb"><div><div class="lab">图片要解决的问题</div>' + esc(r.goal) + '</div>'
+        + '<div><div class="lab">画面要求</div><ol>' + r.picture.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>'
+        + '<div><div class="lab">图上文案（' + esc(r.copy.lang) + '）</div><div class="rec" style="padding:8px 10px">' + esc(r.copy.text) + '<div class="muted" style="font-size:var(--text-xs)">' + esc(r.copy.zh) + '</div></div></div>'
+        + '<div><div class="lab">依据（点开看原文）</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + r.evidence.map(evChip).join('') + '</div></div></div>'
+        + '<div class="chk"><div class="lab"><i class="lic lic-file-certificate"></i>发布前核对 · 自家规格 ' + esc(D.product.ours.specVersion) + '</div>'
+        + r.specs.map(function (id) {
+          var sp = specOf(id), v = (S.specs[id] || '').trim();
+          return '<div class="ci ' + (v ? 'ok' : 'pend') + '"><i class="lic ' + (v ? 'lic-circle-check' : 'lic-alert-triangle') + '"></i><div><b>' + esc(sp.name) + '</b>' + (v ? '：' + esc(v) + ' <span class="tag ok">已核实</span>' : ' <span class="tag bad">待核实</span>') + '<small>' + esc(sp.need) + '</small></div></div>';
+        }).join('') + '</div>'
+        + '<div class="bf">' + (ok ? '<span class="tag ok"><i class="lic lic-circle-check"></i>规格都核实了，可以开工</span>' : '<span class="tag bad"><i class="lic lic-alert-triangle"></i>' + b.missing.length + ' 项待核实，先别发布</span>')
+        + '<button class="btn lime" data-send="' + esc(b.id) + '" style="margin-left:auto"><i class="lic lic-send"></i>送到素材工作台</button></div></div>';
+    }).join('') + '</div>';
+    // 自家规格表：产品同学补上，重新检查
+    var need = {}; bs.forEach(function (b) { b.rec.specs.forEach(function (id) { need[id] = (need[id] || []).concat(b.market); }); });
+    h += '<div class="specs" id="specs"><div class="sh"><b>' + esc(D.product.ours.name) + ' · 自家规格表</b><span class="muted">产品同学把核实过的值填上，简报会重新检查。演示版只存在你这台浏览器。</span>'
+      + '<span style="margin-left:auto;display:flex;gap:8px"><button class="btn sm" id="specSave"><i class="lic lic-refresh"></i>保存并重新检查</button></span></div>'
+      + '<table><thead><tr><th style="width:22%">规格项</th><th>简报需要</th><th style="width:12%">哪份简报</th><th style="width:30%">核实后的值</th></tr></thead><tbody>'
+      + Object.keys(need).map(function (id) {
+        var sp = specOf(id);
+        return '<tr><td><b>' + esc(sp.name) + '</b></td><td class="muted">' + esc(sp.need) + '</td><td>' + need[id].map(function (m) { return '<span class="tag ' + m + '">' + MK[m].name + '</span>'; }).join(' ') + '</td>'
+          + '<td><input data-spec="' + esc(id) + '" value="' + esc(S.specs[id] || '') + '" placeholder="待核实"></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    return h;
+  }
+
+  /* ── 6 素材工作台 ── */
+  function traceOf(t) {
+    var r = D.recs[t.market][recKey(t.scene)];
+    var inScene = function (f) { return t.scene === 'all' ? (f.scenes.indexOf('all') >= 0 || f.scenes.indexOf('own') >= 0) : f.scenes.indexOf(t.scene) >= 0; };
+    var fs = D.findings.filter(function (f) { return f.market === t.market && t.qs.indexOf(f.question) >= 0 && inScene(f) && f.evidence.some(function (e) { return r.evidence.indexOf(e) >= 0; }); });
+    var evIds = []; fs.forEach(function (f) { f.evidence.forEach(function (e) { if (evIds.indexOf(e) < 0) evIds.push(e); }); });
+    var qs = D.questions.filter(function (q) { return fs.some(function (f) { return f.question === q.id; }); });
+    return '<div class="chain">'
+      + '<div class="lv"><div class="k"><span class="n">1</span>素材任务</div><div><b>' + esc(t.task_id) + '</b> · ' + esc(r.title) + ' · 状态：' + (t.missing ? '待核实 ' + t.missing + ' 项规格' : '可开工') + '</div></div>'
+      + '<div class="lv"><div class="k"><span class="n">2</span>首图简报</div><div>' + esc(t.brief_id) + ' · ' + esc(sceneName(t.scene)) + ' · ' + esc(r.goal) + '</div></div>'
+      + '<div class="lv"><div class="k"><span class="n">3</span>市场结论</div><div>' + fs.map(function (f) { return '<div style="margin-bottom:6px">· ' + esc(f.text) + '</div>'; }).join('') + '</div></div>'
+      + '<div class="lv"><div class="k"><span class="n">4</span>原始发言</div><div style="display:flex;flex-wrap:wrap;gap:6px">' + evIds.map(evChip).join('') + '</div></div>'
+      + '<div class="lv"><div class="k"><span class="n">5</span>知乎上的问题</div><div>' + qs.map(function (q) { return '<div style="margin-bottom:4px">「' + esc(q.q) + '」 ' + q.zhihu.map(evChip).join(' ') + '</div>'; }).join('') + '</div></div>'
+      + '</div>';
+  }
+  function s6() {
+    var h = '<div class="sec" id="s6"><span class="no">6</span><h2>素材工作台 · 制作任务</h2><small>设计师打开任务卡，能看到给谁看、画什么、还缺什么，以及最初那条讨论</small>'
+      + '<span class="right"><a class="btn sm" href="/?view=mktstudio"><i class="lic lic-brush"></i>打开创意工作台</a>' + (S.tasks.length ? '<button class="btn sm" id="resetDemo"><i class="lic lic-trash"></i>清空演示记录</button>' : '') + '</span></div>';
+    if (!S.tasks.length) return h + '<div class="card empty">还没有任务。在第 5 步点「送到素材工作台」。</div>';
+    return h + '<div class="tasks">' + S.tasks.map(function (t, i) {
+      var r = D.recs[t.market][recKey(t.scene)];
+      return '<div class="task' + (i === 0 ? ' open' : '') + '" data-task="' + esc(t.task_id) + '"><div class="th"><span class="tag ' + t.market + '">' + MK[t.market].name + '</span><b>' + esc(r.title) + '</b><span class="tid">' + esc(t.task_id) + ' · ' + esc(t.brief_id) + ' · ' + esc(t.at) + (t.sent > 1 ? ' · 重复发送 ' + (t.sent - 1) + ' 次，已复用' : '') + '</span>'
+        + '<span class="sp">' + (t.missing ? '<span class="tag bad">待核实 ' + t.missing + ' 项</span>' : '<span class="tag ok">可开工</span>') + '<button class="btn sm" data-trace="' + esc(t.task_id) + '"><i class="lic lic-route"></i>追溯</button></span></div>'
+        + '<div class="trace">' + traceOf(t) + '</div></div>';
+    }).join('') + '</div>';
+  }
+
+  /* ── 怎么做的 ── */
+  function how() {
+    return '<div class="sec" id="how"><span class="no"><i class="lic lic-route"></i></span><h2>怎么做的</h2><small>给开发团队看这条链路：哪些是 AI 做的，哪些是程序规则</small></div>'
+      + '<div class="how"><div class="pipe">' + D.pipeline.map(function (p, i) { return '<div class="pi"><span class="n">' + (i + 1) + '</span><div><b>' + esc(p.t) + '</b><small>' + esc(p.d) + '</small></div><span class="tag' + (/AI/.test(p.who) ? ' cn' : '') + '">' + esc(p.who) + '</span></div>'; }).join('') + '</div>'
+      + '<div><div class="models">' + D.model.map(function (m) { return '<div><b>' + esc(m.name) + '</b><div><code>' + esc(m.keys) + '</code></div><small class="muted">' + esc(m.d) + '</small></div>'; }).join('') + '</div>'
+      + '<div class="prov"><b>这一页的数据从哪来：</b>' + esc(D.generatedBy) + '。越南的 VOZ、Tinhte 有人机验证，没有自动抓全文，用的是搜索引擎对帖子的摘要，已在每条上标「搜索摘要」，点链接能看原帖。知乎直答对越南门型的说法它自己标了「推断」，我们只当线索、不当证据。<br><b>验收三件事：</b>① 换场景后建议会变（第 4 步）；② 每条结论能点回原文（任意标签）；③ 自家规格没核实时自动生成待核实项（第 5 步）。</div></div></div>';
+  }
+
+  /* ── 原文抽屉 ── */
+  function openEv(id) {
+    var e = EV[id]; if (!e) return;
+    var urls = e.urls || (e.url ? [e.url] : []);
+    var used = D.findings.filter(function (f) { return f.evidence.indexOf(id) >= 0; });
+    var isLatin = e.lang === '英语' || e.lang === '越南语';
+    $('#drawer').innerHTML = '<div class="dh"><span class="tag ' + (e.market === 'both' ? 'ink' : e.market) + '">' + esc(e.market === 'vn' && e.viaZhihu ? '越南 · 经知乎' : mName(e.market)) + '</span><b>' + esc(e.platform) + '</b><button class="xbtn" id="dClose" aria-label="关闭"><i class="lic lic-x"></i></button></div>'
+      + '<div class="db"><div class="m" style="display:flex;flex-wrap:wrap;gap:6px;font-size:var(--text-xs);color:var(--color-muted)"><span class="tag">' + esc(e.role) + '</span>' + fid(e.fidelity) + (e.region ? '<span>' + esc(e.region) + '</span>' : '') + (e.date ? '<span>· ' + esc(e.date) + '</span>' : '') + (e.author ? '<span>· ' + esc(e.author) + '</span>' : '') + '</div>'
+      + (e.title ? '<b>' + esc(e.title) + '</b>' : '')
+      + '<div class="lab">原文（' + esc(e.lang) + '）</div><div class="o">' + (isLatin ? '“' + esc(e.original) + '”' : esc(e.original)) + '</div>'
+      + (e.zh ? '<div class="lab">中文释义</div><div class="z">' + esc(e.zh) + '</div>' : '')
+      + (e.note ? '<div class="note muted"><i class="lic lic-info-circle"></i> ' + esc(e.note) + '</div>' : '')
+      + (urls.length ? '<div style="display:flex;gap:10px;flex-wrap:wrap">' + urls.map(function (u, i) { return '<a class="btn sm" href="' + esc(u) + '" target="_blank" rel="noopener"><i class="lic lic-external-link"></i>打开原帖' + (urls.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join('') + '</div>' : '')
+      + '<div class="used"><div class="lab">被这些结论引用</div>' + (used.length ? used.map(function (f) { return '<div><span class="tag ' + f.market + '">' + mName(f.market) + '</span> ' + esc(f.text) + '</div>'; }).join('') : '<div class="muted">只作为问题线索，没直接撑结论</div>') + '</div></div>';
+    $('#mask').classList.add('on'); $('#drawer').classList.add('on');
+    $('#dClose').focus();
+  }
+  function closeEv() { $('#mask').classList.remove('on'); $('#drawer').classList.remove('on'); }
+
+  /* ── 渲染 + 交互 ── */
+  function render(opts) {
+    var y = window.scrollY;
+    $('#app').innerHTML = kpis() + s1() + s2() + s3() + s4() + s5() + s6() + how();
+    if (opts && opts.keepScroll) window.scrollTo(0, y);
+    if (opts && opts.flash) { var el = $(opts.flash); if (el) { el.classList.add('changed'); } }
+  }
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-ev]'); if (t) { ev.preventDefault(); openEv(t.getAttribute('data-ev')); return; }
+    if (ev.target.closest('#dClose') || ev.target.id === 'mask') { closeEv(); return; }
+    if (ev.target.closest('[data-stop]')) return;
+    var q = ev.target.closest('.qc[data-q]');
+    if (q) {
+      var id = q.getAttribute('data-q'), i = S.qs.indexOf(id);
+      if (i >= 0) { if (S.qs.length === 1) { toast('至少留一个问题'); return; } S.qs.splice(i, 1); } else S.qs.push(id);
+      save('qs', S.qs); render({ keepScroll: true, flash: '#vs' }); return;
+    }
+    var tb = ev.target.closest('[data-evtab]'); if (tb) { S.evTab = tb.getAttribute('data-evtab'); render({ keepScroll: true }); return; }
+    var sc = ev.target.closest('[data-scene]');
+    if (sc) { S.scene = sc.getAttribute('data-scene'); render({ keepScroll: true, flash: '#vs' }); toast('场景切到「' + sceneName(S.scene) + '」：两地的结论和首图建议已更新'); return; }
+    if (ev.target.closest('#adoptBtn')) {
+      var d = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' ');
+      S.adopted = { scene: S.scene, qs: S.qs.slice(), at: d }; save('adopted', S.adopted);
+      render(); location.hash = ''; var el = $('#s5'); if (el) el.scrollIntoView({ behavior: 'smooth' });
+      toast('已生成美国、越南两份首图简报（' + sceneName(S.scene) + '）'); return;
+    }
+    if (ev.target.closest('#specSave')) {
+      $$('input[data-spec]').forEach(function (inp) { S.specs[inp.getAttribute('data-spec')] = inp.value.trim(); });
+      save('specs', S.specs);
+      // 已派出的任务同步「还缺几项」
+      var bs = briefs(); S.tasks.forEach(function (t) { var b = bs.filter(function (x) { return x.id === t.brief_id; })[0]; if (b) t.missing = b.missing.length; });
+      save('tasks', S.tasks); render({ keepScroll: true }); toast('已重新检查：' + (pendingSpecs().length ? '还有 ' + pendingSpecs().length + ' 项待核实' : '简报里的承诺都核实了')); return;
+    }
+    var sd = ev.target.closest('[data-send]');
+    if (sd) {
+      var bid = sd.getAttribute('data-send'), b = briefs().filter(function (x) { return x.id === bid; })[0]; if (!b) return;
+      var ex = S.tasks.filter(function (x) { return x.brief_id === bid; })[0];
+      if (ex) { ex.sent = (ex.sent || 1) + 1; ex.missing = b.missing.length; toast('这份简报已经有任务 ' + ex.task_id + '，直接复用，不重复派单'); }
+      else {
+        var n = 1000 + S.tasks.length + 1;
+        S.tasks.unshift({ task_id: 'T-' + n, brief_id: bid, market: b.market, scene: b.scene, qs: b.qs, missing: b.missing.length, sent: 1, at: new Date(Date.now() + 8 * 3600e3).toISOString().slice(5, 16).replace('T', ' ') });
+        toast('已送到素材工作台：T-' + n + (b.missing.length ? '（带着 ' + b.missing.length + ' 项待核实）' : ''));
+      }
+      save('tasks', S.tasks); render({ keepScroll: true }); return;
+    }
+    var tr = ev.target.closest('[data-trace]'); if (tr) { var card = tr.closest('.task'); card.classList.toggle('open'); return; }
+    if (ev.target.closest('#resetDemo')) { S.tasks = []; S.adopted = null; S.specs = {}; save('tasks', []); save('adopted', null); save('specs', {}); render({ keepScroll: true }); toast('演示记录已清空'); return; }
+  });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') closeEv();
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('.qc[data-q]')) { ev.preventDefault(); ev.target.click(); }
+  });
+
+  fetch('/api/compare/' + ID).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (d) {
+    D = d; d.evidence.forEach(function (e) { EV[e.id] = e; }); d.markets.forEach(function (m) { MK[m.id] = m; });
+    var valid = d.questions.map(function (q) { return q.id; });
+    S.qs = (load('qs', null) || d.questions.filter(function (q) { return q.default; }).map(function (q) { return q.id; })).filter(function (q) { return valid.indexOf(q) >= 0; });
+    if (!S.qs.length) S.qs = [valid[0]];
+    hero(); render();
+  }).catch(function (e) { $('#app').innerHTML = '<div class="card" style="padding:16px">读取失败：' + esc(e.message) + '</div>'; });
+})();
+</script>
+</body>
+</html>

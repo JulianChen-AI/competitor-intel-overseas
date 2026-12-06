@@ -1,0 +1,1198 @@
+{
+ "id": "teeho-us-vn",
+ "title": "同一把锁，两种购买疑问",
+ "question": "同一款指纹 deadbolt，美国和越南的第一张商品图分别该讲什么？",
+ "lead": "从知乎上找出「买智能锁的人会卡在哪」，再去美国和越南当地找买家原话一条条核对；按使用场景切换建议，采纳后直接生成两地首图简报，送进素材工作台。每条结论都能点回原文。",
+ "generatedAt": "2026-12-06",
+ "generatedBy": "知乎搜索 6 次 · 知乎全网搜索 8 次 · 知乎直答 1 次（12-06 实跑，结果已缓存）；越南论坛补充 5 次搜索引擎检索；归纳、翻译由 Claude 完成（试跑），去重 / 场景筛选 / 规格校验是程序规则",
+ "product": {
+  "research": {
+   "name": "TEEHO TE002 指纹 deadbolt",
+   "kind": "竞品镜鉴",
+   "asin": "B09QPMVMMR",
+   "price": "$39.99（11-25 快照）",
+   "reviews": 595,
+   "insightId": "teeho-us"
+  },
+  "ours": {
+   "name": "KD10 指纹 deadbolt",
+   "kind": "自家 · 拟出海",
+   "specVersion": "v0（2026-12-06，规格还没录全）"
+  }
+ },
+ "markets": [
+  {
+   "id": "us",
+   "name": "美国",
+   "en": "United States",
+   "channel": "Amazon.com",
+   "lang": "英语",
+   "color": "#1f4fd8"
+  },
+  {
+   "id": "vn",
+   "name": "越南",
+   "en": "Việt Nam",
+   "channel": "Shopee / Lazada / 本地门店",
+   "lang": "越南语",
+   "color": "#0f8a5f"
+  }
+ ],
+ "rule": "知乎上的提问和回答用来找「该追问什么」；某个市场的结论要有那个市场的买家或当地人说过的话撑着——知乎用户明确分享的当地亲历也算。没有原文、只有摘要或推断的，页面上照实标出来。",
+ "scenes": [
+  {
+   "id": "all",
+   "name": "全部场景",
+   "desc": "两地都看，不区分住法"
+  },
+  {
+   "id": "own",
+   "name": "自住 · 换掉旧锁",
+   "desc": "自己的房子，拆旧锁换新锁"
+  },
+  {
+   "id": "rent",
+   "name": "租住 · 少改动原门",
+   "desc": "租的房子，不想 / 不能动房东的门"
+  }
+ ],
+ "questions": [
+  {
+   "id": "q-fit",
+   "default": true,
+   "q": "我家这扇门能不能装？",
+   "from": "知乎上做门锁安装的师傅反复讲：能不能装不看锁，看门——门厚、孔距、门框宽度、天地钩四个数。",
+   "verify": "美国：是不是标准 deadbolt 开孔，原孔能不能直接用？越南：家里是什么门，铝门窄边框、多点锁能不能装？",
+   "zhihu": [
+    "z-fit-4nums",
+    "z-fit-oldoor"
+   ]
+  },
+  {
+   "id": "q-rent",
+   "default": true,
+   "q": "租的房子能不能装，会不会动房东的门？",
+   "from": "知乎上租房族换锁的经验：房东的底线往往是「别破坏门框」；房东自己装锁则看重临时密码、换租客不用换锁芯。",
+   "verify": "美国：公寓住户能不能换、房东要不要留钥匙？越南：租房换锁要不要另外打孔、退租能不能拆回？",
+   "zhihu": [
+    "z-rent-landlord",
+    "z-rent-temp"
+   ]
+  },
+  {
+   "id": "q-backup",
+   "default": true,
+   "q": "平时怎么开门，没电了怎么进门？",
+   "from": "知乎上有人在美国被锁在门外，开一次锁 240 美元；国内开锁一般 80–150 元。",
+   "verify": "两地买家怎么描述日常开门、没电被锁在外面？备用钥匙、应急供电要讲到什么程度？",
+   "zhihu": [
+    "z-us-locksmith",
+    "z-us-deadbolt"
+   ]
+  },
+  {
+   "id": "q-brand",
+   "default": false,
+   "q": "当地买家认什么牌子、什么价位？",
+   "from": "知乎上一篇越南经销商专访：中高端认韩国、欧洲牌子，中国锁常被当成低价锁。",
+   "verify": "美国：买家拿 TEEHO 和谁比？越南：中国品牌要先打消什么印象？",
+   "zhihu": [
+    "z-vn-dealer"
+   ]
+  }
+ ],
+ "evidence": [
+  {
+   "id": "z-fit-4nums",
+   "market": "cn",
+   "platform": "知乎 · 文章",
+   "role": "安装从业者",
+   "region": "中国",
+   "date": "2026-11",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "宝塔指纹锁哪家靠谱",
+   "author": "人间观笔记",
+   "original": "门能不能装智能锁，看的是门厚、孔距、门框宽度、天地钩这四项硬件条件，跟先选哪家关系不大；条件对得上，多数普通防盗门都能装。",
+   "zh": "",
+   "url": "https://zhuanlan.zhihu.com/p/2108843271069897896",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "z-fit-oldoor",
+   "market": "cn",
+   "platform": "知乎 · 文章",
+   "role": "开锁 / 安装师傅",
+   "region": "中国 · 常州",
+   "date": "2026-09",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "2026常州指纹锁选购指南 旧门智能锁安装详解",
+   "author": "A000佳婷开锁-180（专业技术服务行业从业者）",
+   "original": "买指纹锁第一步根本不是选品牌，而是先确认你家的门能不能装。很多人……直接下单全网热门的网红款，最后师傅上门发现装不上，要么退锁要么额外花大价钱改门。",
+   "zh": "",
+   "url": "https://zhuanlan.zhihu.com/p/2082226177255663125",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "z-rent-landlord",
+   "market": "cn",
+   "platform": "知乎 · 文章",
+   "role": "租房用户",
+   "region": "中国",
+   "date": "2025-11",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "王力智能门锁怎么样?租房族选它提升生活品质",
+   "author": "山杏儿",
+   "original": "最开始担心房东不同意换门，结果跟他沟通后，他说只要不破坏门框就行……不用大拆大改，安装师傅很快就装好了。",
+   "zh": "",
+   "note": "带品牌推广色彩，只当「租房换锁会卡在哪」的线索用",
+   "url": "https://zhuanlan.zhihu.com/p/1977011747740217517",
+   "questions": [
+    "q-rent"
+   ],
+   "scenes": [
+    "rent"
+   ]
+  },
+  {
+   "id": "z-rent-temp",
+   "market": "cn",
+   "platform": "知乎 · 文章",
+   "role": "门锁经销商",
+   "region": "中国 · 延安",
+   "date": "2026-10",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "出租房临时密码锁,房东管理更省心",
+   "author": "随手小记28",
+   "original": "给出租房装智能锁，临时密码确实是房东最该用的功能……能解决租客交接时反复换锁芯、反复配钥匙的麻烦。",
+   "zh": "",
+   "url": "https://zhuanlan.zhihu.com/p/2098731105369303035",
+   "questions": [
+    "q-rent"
+   ],
+   "scenes": [
+    "rent"
+   ]
+  },
+  {
+   "id": "z-us-locksmith",
+   "market": "cn",
+   "platform": "知乎 · 文章",
+   "role": "在美华人",
+   "region": "美国（中文分享）",
+   "date": "",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "开了一次锁,深深感到了美国的人工费:真贵",
+   "author": "询价无忧",
+   "original": "于是俩人赶紧拿出手机搜 Locksmith。打通第一个电话，对方询问了我们的位置和门锁的情况，报价240刀（合人民币1700多）。……其他开锁公司，价格都差不多，最便宜的也要200刀。",
+   "zh": "",
+   "url": "https://zhuanlan.zhihu.com/p/961420448",
+   "questions": [
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "z-us-deadbolt",
+   "market": "cn",
+   "platform": "知乎 · 回答",
+   "role": "答主",
+   "region": "美国（中文分享）",
+   "date": "2018-09",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "是否真的有 deadbolt defense（死螺防御）?",
+   "author": "shawn",
+   "original": "deadbolt 指的是一种防盗锁。因为在以前，美国人大多数用的是那种弹簧锁，就是锁舌用手能按按回去……",
+   "zh": "",
+   "url": "https://www.zhihu.com/question/24995626/answer/489472155",
+   "questions": [
+    "q-backup",
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "z-vn-dealer",
+   "market": "vn",
+   "viaZhihu": true,
+   "platform": "知乎 · 文章（越南经销商亲历）",
+   "role": "越南经销商",
+   "region": "越南",
+   "date": "2021-11",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "孤芳不自赏!我们专访了越南经销商,看中国智能锁在国外的真实现状",
+   "author": "智能锁Smart Lock",
+   "original": "在工程市场和修锁师傅那边，便宜的智能锁则比较受欢迎，主要是房门智能锁和段铝材智能锁……这类客户……正在用机械锁，锁的长度比较短，改成指纹锁的时候只喜欢短短的指纹锁，所以短于380MM长度的锁比较受欢迎。",
+   "zh": "",
+   "note": "知乎用户明确分享的越南当地经营亲历，按规则可直接当越南证据",
+   "url": "https://zhuanlan.zhihu.com/p/434192667",
+   "questions": [
+    "q-fit",
+    "q-brand"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "z-vn-brand",
+   "market": "vn",
+   "viaZhihu": true,
+   "platform": "知乎 · 文章（越南经销商亲历）",
+   "role": "越南经销商",
+   "region": "越南",
+   "date": "2021-11",
+   "lang": "中文",
+   "fidelity": "原文",
+   "title": "孤芳不自赏!我们专访了越南经销商,看中国智能锁在国外的真实现状",
+   "author": "智能锁Smart Lock",
+   "original": "就越南的中高端市场来说，韩国和欧洲的品牌有比较大的市场占有率，中国智能锁似乎成为低价锁的代名词。",
+   "zh": "",
+   "url": "https://zhuanlan.zhihu.com/p/434192667",
+   "questions": [
+    "q-brand"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "zd-split",
+   "market": "both",
+   "platform": "知乎直答 · 综合分析",
+   "role": "知乎直答",
+   "region": "—",
+   "date": "2026-12-06",
+   "lang": "中文",
+   "fidelity": "推断",
+   "title": "知乎直答：美国和越南的首图分别该先回答什么",
+   "author": "zhida-thinking-1p5",
+   "original": "核心差异：美国买家问「怎么装」，越南买家问「能不能装」。……越南城市住宅阳台门以铝框玻璃推拉门为主，通常无法安装标准 deadbolt。",
+   "zh": "",
+   "note": "直答自己说明了：越南门型这部分没有知乎出处，是行业推断，要用当地讨论核实（见下面越南论坛的几条）",
+   "url": "",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-apartment",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国 · 市中心高层公寓",
+   "date": "2024-02-08",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 40,
+   "original": "I used this lock to replace the deadbolt on my front door to my apartment. I live in highrise apartment building downtown and have frequent guests and visitors.",
+   "zh": "我用它换掉了公寓前门原来的 deadbolt。我住市中心的高层公寓，家里常有朋友来。",
+   "url": "https://www.amazon.com/gp/customer-reviews/ROTL2VT4BC7G6",
+   "questions": [
+    "q-fit",
+    "q-rent"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-nye",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国 · 市中心高层公寓",
+   "date": "2024-02-08",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 40,
+   "original": "Never needing a key I’d long quit taking my keys with me to run errands or take out the trash. … Well moral of the story is that was the locks low battery alert feature letting me know time to re[place the batteries].",
+   "zh": "因为从来用不着钥匙，我早就不带钥匙出门倒垃圾了……（除夕夜锁没电，叫锁匠钻锁花了 250 美元）教训是：那几声怪响就是低电量提醒。",
+   "url": "https://www.amazon.com/gp/customer-reviews/ROTL2VT4BC7G6",
+   "questions": [
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-holes",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2026-11-09",
+   "lang": "英语",
+   "fidelity": "原文",
+   "original": "Fits differnt holes — Easy to install adjust to different doors with holes already cut",
+   "zh": "能对上不同的孔：好装，门上已经开好的孔都能调过来用。",
+   "url": "https://www.amazon.com/gp/customer-reviews/R3BL4ZD6YK4NQQ",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-30min",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2026-11-13",
+   "lang": "英语",
+   "fidelity": "原文",
+   "original": "I had my old deadbolt out and this one installed and setup with passcode and thumbprint in about 30 minutes. My wife loves it because her keys are usually buried in her purse.",
+   "zh": "拆掉旧 deadbolt、装好这把、设好密码和指纹，大概 30 分钟。我太太很喜欢，她的钥匙总埋在包底。",
+   "url": "https://www.amazon.com/gp/customer-reviews/R2FT02N40NM14S",
+   "questions": [
+    "q-fit",
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "us-existing",
+   "market": "us",
+   "platform": "Amazon 评论 · 4★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2024-09-01",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 6,
+   "original": "Physical set up is easy and worked well in the existing deadbolt setup.",
+   "zh": "装起来很简单，原来 deadbolt 的开孔直接能用。",
+   "url": "https://www.amazon.com/gp/customer-reviews/R3K5Q1307SXOJ2",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "us-backset",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2025-03-18",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 5,
+   "original": "The latch on our door was recessed a little too far so it didn't match either of the two setback distances perfectly. … I had to put some washers behind the latch plate to shim it out just a bit, then it worked perfectly.",
+   "zh": "我们门上原来的锁舌位置凹得有点深，两档中心距（backset）都对不太上……我在锁舌板后面垫了几个垫片，才顺了。",
+   "url": "https://www.amazon.com/gp/customer-reviews/RA292CVTVAGS5",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "us-friction",
+   "market": "us",
+   "platform": "Amazon 评论 · 4★",
+   "role": "买家（装了 3 把）",
+   "region": "美国",
+   "date": "2026-06-20",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 4,
+   "original": "Key point is that the deadbolt must open/close without any friction. This may require adjustments to your door latch.",
+   "zh": "关键是锁舌伸缩时不能有一点卡，可能得调一下门上的锁扣。",
+   "url": "https://www.amazon.com/gp/customer-reviews/R1VFOQ47TJ5FVL",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "us-halfprice",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2025-03-18",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 5,
+   "original": "We got this to replace a major name brand keypad deadbolt … the Teeho is around half the price, even though it has many more features.",
+   "zh": "买它是为了换掉一把大牌的密码 deadbolt……TEEHO 价格大约一半，功能还多不少。",
+   "url": "https://www.amazon.com/gp/customer-reviews/RA292CVTVAGS5",
+   "questions": [
+    "q-brand"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "us-toddler",
+   "market": "us",
+   "platform": "Amazon 评论 · 5★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2026-04-26",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 5,
+   "original": "I just needed the ability to press a code or use my fingerprint when I have my toddler, groceries, backpack, water bottles and whatever else I have to carry all at once and not have to try to fumble my keys around at the same time.",
+   "zh": "我只是需要在抱着孩子、拎着菜和背包水壶的时候，按个密码或者按一下指纹就能进门，不用再腾手摸钥匙。",
+   "url": "https://www.amazon.com/gp/customer-reviews/R3TN4VPROCPNKR",
+   "questions": [
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-carrykey",
+   "market": "us",
+   "platform": "Amazon 评论 · 4★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2025-07-30",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 18,
+   "original": "When I got back... the batteries were dead! No warning that I noticed at all! Of course it was one of the few times I didn't have the physical key on me. Had to call a locksmith. Lesson learned, carry your key!",
+   "zh": "回来时电池没电了，我完全没注意到任何提示！偏偏那次没带钥匙，只能叫锁匠。教训：钥匙随身带！",
+   "url": "https://www.amazon.com/gp/customer-reviews/R1FCKB5P2JX51A",
+   "questions": [
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-240",
+   "market": "us",
+   "platform": "Amazon 评论 · 1★",
+   "role": "买家",
+   "region": "美国",
+   "date": "2025-04-17",
+   "lang": "英语",
+   "fidelity": "原文",
+   "helpful": 2,
+   "original": "I had to pay a locksmith $240 to drill out this lock when it died suddenly after less than 2 weeks of use.",
+   "zh": "用了不到两周锁突然没反应，我花 240 美元请锁匠把它钻开。",
+   "url": "https://www.amazon.com/gp/customer-reviews/R3DR18JVZM5QPP",
+   "questions": [
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "us-renter-vendor",
+   "market": "us",
+   "platform": "品牌官网 · 租户页",
+   "role": "卖家（品牌方）",
+   "region": "美国",
+   "date": "",
+   "lang": "英语",
+   "fidelity": "搜索摘要",
+   "title": "August · Smart Lock for Renters",
+   "original": "The outside of your door doesn't change, so you and your landlord keep access with the original keys.",
+   "zh": "门外侧不变，你和房东都还能用原来的钥匙进门。",
+   "note": "品牌自己的说法，只说明美国卖给租户的锁默认要回答「房东还能不能进」",
+   "url": "https://august.com/pages/renters",
+   "questions": [
+    "q-rent"
+   ],
+   "scenes": [
+    "rent"
+   ]
+  },
+  {
+   "id": "vn-voz-55",
+   "market": "vn",
+   "platform": "VOZ 论坛 · 讨论帖",
+   "role": "论坛用户（回复者）",
+   "region": "越南",
+   "date": "约 2024",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "Chia sẻ kinh nghiệm mua và dùng khóa cửa vân tay cho tất cả các loại cửa",
+   "original": "Hệ 55 lắp được hầu hết các loại khóa; nên mua hàng chính hãng vì hàng xách tay khó thay phụ kiện khi hỏng.",
+   "zh": "（铝门）55 系列基本什么锁都能装；最好买行货，代购的坏了很难配到零件。",
+   "note": "VOZ 有人机验证，没抓到全文；这是搜索引擎对该帖的摘要，点链接看原帖",
+   "url": "https://voz.vn/t/chia-se-kinh-nghiem-mua-va-dung-khoa-cua-van-tay-cho-tat-ca-cac-loai-cua.585669/",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "vn-voz-multi",
+   "market": "vn",
+   "platform": "VOZ 论坛 · 提问与回复",
+   "role": "提问者是买家；回复者疑似卖家",
+   "region": "越南",
+   "date": "",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "VOZ：Xingfa 铝门想把多点机械锁换成指纹锁",
+   "original": "Hỏi thay khóa cơ đa điểm bằng khóa vân tay trên cửa nhôm Xingfa. — Trả lời: chọn mẫu có ruột đa điểm, chỉ cần khoan thêm 1–2 lỗ vít nhỏ. Người bán thường hỏi cửa là hệ nhôm nào (55, 93 hay 100).",
+   "zh": "提问：Xingfa 铝门原来是多点机械锁，想换成指纹锁。回复：选带多点锁体的款，只要多打 1–2 个小螺丝孔。卖家一般先问「你家是哪个系列的铝门（55、93 还是 100）」。",
+   "note": "搜索引擎对 3 个 VOZ 帖子的合并摘要，区分了提问者和回复者；点链接看原帖",
+   "url": "https://voz.vn/p/42316984/",
+   "urls": [
+    "https://voz.vn/p/42316984/",
+    "https://voz.vn/p/41926008/",
+    "https://voz.vn/p/28292718/"
+   ],
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "vn-tinhte-stile",
+   "market": "vn",
+   "platform": "Tinhte · 选购文章",
+   "role": "编辑 / 作者",
+   "region": "越南",
+   "date": "",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "Cách Lựa Chọn Khóa Cửa Vân Tay Điện Tử",
+   "original": "Cửa nhôm Xingfa có đố cửa khá hẹp, khoảng 50–80mm, nên khi chọn khóa cần xem kích thước này.",
+   "zh": "Xingfa 铝门的门边框比较窄，大约 50–80 毫米，选锁时要先看这个尺寸。",
+   "url": "https://tinhte.vn/thread/cach-lua-chon-khoa-cua-van-tay-dien-tu.4186399/",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "vn-door-systems",
+   "market": "vn",
+   "platform": "锁匠服务页",
+   "role": "锁匠 / 服务商",
+   "region": "越南",
+   "date": "",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "Sửa Khóa Cửa Nhôm Xingfa Tận Nơi 24/7",
+   "original": "Hệ 55 thường dùng cho cửa đi mở quay, còn cửa lùa thường dùng hệ 93. Chi phí thay khóa đa điểm hoặc tay gạt khoảng 400.000–1.300.000 đồng.",
+   "zh": "55 系列一般是平开的入户门，推拉门多用 93 系列。换多点锁或把手大约 40 万–130 万越南盾。",
+   "url": "https://masterkeys.vn/sua-khoa-cua-nhom-xingfa/",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own"
+   ]
+  },
+  {
+   "id": "vn-seller-narrow",
+   "market": "vn",
+   "platform": "卖家页面",
+   "role": "卖家",
+   "region": "越南",
+   "date": "2026",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "Khóa vân tay cho cửa nhôm Xingfa: Cách chọn chuẩn 2026",
+   "original": "Nên chọn khóa thiết kế riêng cho cửa nhôm vì đố nhôm hẹp và thanh nhôm có cấu trúc rỗng; thân khóa khoảng 32–42 mm.",
+   "zh": "铝门要选专门为铝门设计的锁：门边框窄、铝型材是空心的；锁体宽度大约 32–42 毫米。",
+   "url": "https://avolock.vn/khoa-van-tay-cho-cua-nhom-xingfa-cach-chon-luu-y-lap-dat/",
+   "questions": [
+    "q-fit"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  },
+  {
+   "id": "vn-voz-rent",
+   "market": "vn",
+   "platform": "VOZ 论坛 · 回复",
+   "role": "卖家（自述）",
+   "region": "越南",
+   "date": "",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "VOZ：租房能不能装指纹锁",
+   "original": "Khi được hỏi về nhà thuê: dòng khóa có lỗ vít và ruột khóa điều chỉnh được, nên có thể tháo ra gắn vào mà không cần khoan thêm lỗ.",
+   "zh": "有人问租房能不能装。回复者（卖家）说：他们的锁螺丝孔和锁芯都能调，拆下、装上都不用另外打孔。",
+   "note": "卖家自己的说法，没有买家证实；我们的锁能不能做到要先核实规格",
+   "url": "https://voz.vn/p/43124212/",
+   "questions": [
+    "q-rent"
+   ],
+   "scenes": [
+    "rent"
+   ]
+  },
+  {
+   "id": "vn-tinhte-spare",
+   "market": "vn",
+   "platform": "Tinhte · 讨论帖",
+   "role": "论坛用户",
+   "region": "越南",
+   "date": "",
+   "lang": "越南语",
+   "fidelity": "搜索摘要",
+   "title": "Mua và lắp khóa thông minh (smart lock) cần chú ý gì",
+   "original": "Nên giữ chìa khóa phụ ở nơi an toàn hoặc đưa cho người tin cậy, và nên chọn loại có cổng cấp nguồn khẩn cấp.",
+   "zh": "备用钥匙要放稳妥的地方或交给信得过的人；最好选有应急供电口的款。",
+   "url": "https://tinhte.vn/thread/3019922",
+   "questions": [
+    "q-backup"
+   ],
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "f-us-fit",
+   "market": "us",
+   "question": "q-fit",
+   "scenes": [
+    "all",
+    "own"
+   ],
+   "strength": "强",
+   "text": "美国买家默认是「拆掉旧 deadbolt、原孔装新锁、自己动手」，评论里说半小时装好、原来的孔直接能用。他们不问能不能装，问的是装上顺不顺。",
+   "evidence": [
+    "us-30min",
+    "us-holes",
+    "us-existing",
+    "z-us-deadbolt"
+   ]
+  },
+  {
+   "id": "f-us-backset",
+   "market": "us",
+   "question": "q-fit",
+   "scenes": [
+    "all",
+    "own"
+   ],
+   "strength": "中",
+   "text": "真正的坑在对齐：原锁舌位置和两档中心距（2-3/8\" / 2-3/4\"）对不上就会卡，买家只能自己垫垫片。首图下方要标出两档中心距和「锁舌要顺」。",
+   "evidence": [
+    "us-backset",
+    "us-friction"
+   ]
+  },
+  {
+   "id": "f-us-rent",
+   "market": "us",
+   "question": "q-rent",
+   "scenes": [
+    "rent"
+   ],
+   "strength": "中",
+   "text": "公寓住户也是换掉原 deadbolt；租房时房东要能进门、搬走要装回原锁。美国卖给租户的锁，默认要回答「房东的钥匙还能不能用」。",
+   "evidence": [
+    "us-apartment",
+    "us-renter-vendor",
+    "z-rent-landlord"
+   ]
+  },
+  {
+   "id": "f-us-backup",
+   "market": "us",
+   "question": "q-backup",
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ],
+   "strength": "强",
+   "text": "日常卖点是「手上拿满东西也能开」；最大的恐惧是没电被锁在门外——叫锁匠钻锁 240–250 美元，买家总结的教训是「钥匙随身带」。",
+   "evidence": [
+    "us-toddler",
+    "us-carrykey",
+    "us-240",
+    "us-nye",
+    "z-us-locksmith"
+   ]
+  },
+  {
+   "id": "f-us-brand",
+   "market": "us",
+   "question": "q-brand",
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ],
+   "strength": "中",
+   "text": "美国买家拿 TEEHO 跟大牌比：功能更多、价格约一半。价格不是障碍，可靠性才是。",
+   "evidence": [
+    "us-halfprice",
+    "us-240"
+   ]
+  },
+  {
+   "id": "f-vn-fit",
+   "market": "vn",
+   "question": "q-fit",
+   "scenes": [
+    "all",
+    "own"
+   ],
+   "strength": "中",
+   "text": "越南买家先要确认「我家这扇门能不能装」：城市住宅大量用铝门（Xingfa 型材，分 55 / 93 / 100 系列，55 多是平开门、93 多是推拉门），门边框只有 50–80mm，不少原来是多点锁。卖家回帖第一句往往是「你家是哪个系列」。",
+   "evidence": [
+    "vn-voz-multi",
+    "vn-tinhte-stile",
+    "vn-door-systems",
+    "vn-voz-55",
+    "vn-seller-narrow",
+    "zd-split"
+   ]
+  },
+  {
+   "id": "f-vn-dealer",
+   "market": "vn",
+   "question": "q-fit",
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ],
+   "strength": "中",
+   "text": "知乎上越南经销商的亲历：从机械锁换过来的买家偏爱短款（锁体短于 380mm），走量的是便宜的铝型材智能锁。「原来的门能不能直接换」是越南的第一问。",
+   "evidence": [
+    "z-vn-dealer"
+   ]
+  },
+  {
+   "id": "f-vn-rent",
+   "market": "vn",
+   "question": "q-rent",
+   "scenes": [
+    "rent"
+   ],
+   "strength": "弱",
+   "text": "租房最怕另外打孔：有卖家在 VOZ 上说自己的锁「孔位可调、拆装不用另外打孔」。这只是卖家的说法，我们的锁能不能做到，要先核实规格才能写进图里。",
+   "evidence": [
+    "vn-voz-rent",
+    "vn-seller-narrow",
+    "z-rent-landlord"
+   ]
+  },
+  {
+   "id": "f-vn-backup",
+   "market": "vn",
+   "question": "q-backup",
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ],
+   "strength": "弱",
+   "text": "越南讨论里也有人提醒留备用钥匙、选带应急供电口的，但远没有美国那么集中，放在第二张图讲就够了。",
+   "evidence": [
+    "vn-tinhte-spare"
+   ]
+  },
+  {
+   "id": "f-vn-brand",
+   "market": "vn",
+   "question": "q-brand",
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ],
+   "strength": "中",
+   "text": "中高端买家认韩国、欧洲牌子，中国锁容易被当成低价锁。越南图里少讲便宜，多讲「装得上、有人管」。",
+   "evidence": [
+    "z-vn-brand"
+   ]
+  }
+ ],
+ "common": [
+  {
+   "scenes": [
+    "all",
+    "own",
+    "rent"
+   ],
+   "text": "两地都怕「装上去不顺」和「没电进不了门」。这两件事两张图都要讲，美国讲得更重。",
+   "evidence": [
+    "us-backset",
+    "us-carrykey",
+    "vn-tinhte-stile",
+    "vn-tinhte-spare"
+   ]
+  },
+  {
+   "scenes": [
+    "rent"
+   ],
+   "text": "租房的人两地都一样：不想动房东的门。美国要讲「房东的钥匙照用」，越南要讲「不另外打孔、退租拆回」。",
+   "evidence": [
+    "us-renter-vendor",
+    "vn-voz-rent"
+   ]
+  }
+ ],
+ "context": {
+  "us": {
+   "all": {
+    "scene": "独栋和公寓都有，门上已有标准 deadbolt 开孔，大多自己装",
+    "confirm": "原孔能不能直接用、两档中心距对不对、没电怎么进门"
+   },
+   "own": {
+    "scene": "自己的房子，拆旧 deadbolt 换新锁，半小时自己装好",
+    "confirm": "原孔能不能直接用、锁舌顺不顺、没电怎么进门"
+   },
+   "rent": {
+    "scene": "公寓住户，换掉原 deadbolt；房东要能进门",
+    "confirm": "房东的钥匙还能不能用、搬走能不能装回原锁"
+   }
+  },
+  "vn": {
+   "all": {
+    "scene": "城市住宅大量是铝门（Xingfa 55 / 93 系列），也有木门、铁门",
+    "confirm": "我家是什么门、门边框够不够宽、原来是单点还是多点锁"
+   },
+   "own": {
+    "scene": "自己的房子，把机械锁换成指纹锁，偏爱短款、少改门",
+    "confirm": "原来的门能不能直接换、要不要改门"
+   },
+   "rent": {
+    "scene": "租的房子，不想在房东的门上打孔",
+    "confirm": "要不要另外打孔、退租能不能拆回原锁"
+   }
+  }
+ },
+ "recs": {
+  "us": {
+   "own": {
+    "title": "美国 · 日常与备用开门方式",
+    "goal": "让买家一眼确认：能装在现在的孔上，平时手满也能开，没电也进得了门。",
+    "picture": [
+     "主画面：门外侧，一手抱孩子 / 拎购物袋，拇指按指纹开门",
+     "左下小图：拆下旧锁 → 原孔装新锁，标 2-3/8\" / 2-3/4\" 两档中心距、约 30 分钟",
+     "底部一行：指纹 · 密码 · 机械钥匙三种开门；没电有应急供电"
+    ],
+    "copy": {
+     "lang": "英语",
+     "text": "Replace your old deadbolt in about 30 minutes · Fits existing holes · Fingerprint, code or key",
+     "zh": "约 30 分钟换掉旧 deadbolt · 原孔直装 · 指纹、密码、钥匙都能开"
+    },
+    "evidence": [
+     "us-30min",
+     "us-holes",
+     "us-toddler",
+     "us-carrykey",
+     "us-backset"
+    ],
+    "specs": [
+     "s-backset",
+     "s-bore",
+     "s-thick",
+     "s-key",
+     "s-power",
+     "s-lowbat"
+    ]
+   },
+   "rent": {
+    "title": "美国 · 公寓租户版",
+    "goal": "让租户确认：不动门框，房东的钥匙照用，搬走能装回原锁。",
+    "picture": [
+     "主画面：公寓门内外两侧对照，外侧新锁、原钥匙也能开",
+     "角标：Renter-friendly——拆下的原锁收好，退租装回",
+     "底部一行：给房东留一把机械钥匙；没电有应急供电"
+    ],
+    "copy": {
+     "lang": "英语",
+     "text": "Renter-friendly · No new holes · Your landlord's key still works · Swap back when you move out",
+     "zh": "适合租房 · 不另外打孔 · 房东的钥匙照用 · 搬走换回原锁"
+    },
+    "evidence": [
+     "us-apartment",
+     "us-renter-vendor",
+     "us-carrykey"
+    ],
+    "specs": [
+     "s-nodrill",
+     "s-key",
+     "s-backset",
+     "s-power"
+    ]
+   }
+  },
+  "vn": {
+   "own": {
+    "title": "越南 · 门型与测量示意图",
+    "goal": "先帮买家判断自家门能不能装，再说功能。",
+    "picture": [
+     "主画面：常见门型对照——铝门 55 系列平开门 / 木门 / 铁门，能装的打勾；93 系列推拉门标「需另配款式」",
+     "测量示意：门边框宽度、门厚、原来是单点还是多点锁，三处标出量哪里",
+     "角标：不确定就拍门的照片问客服"
+    ],
+    "copy": {
+     "lang": "越南语",
+     "text": "Cửa nhà bạn lắp được không? Kiểm tra 3 điểm trước khi mua",
+     "zh": "你家的门能装吗？买之前先看 3 个地方"
+    },
+    "evidence": [
+     "vn-voz-multi",
+     "vn-tinhte-stile",
+     "vn-door-systems",
+     "z-vn-dealer"
+    ],
+    "specs": [
+     "s-alu",
+     "s-multipoint",
+     "s-thick",
+     "s-ip"
+    ]
+   },
+   "rent": {
+    "title": "越南 · 租房换锁（原孔安装）",
+    "goal": "告诉租房买家：装在原来的孔上，退租能拆回——前提是规格核实过。",
+    "picture": [
+     "主画面：拆装两步图——拆下机械锁 → 原孔装指纹锁",
+     "测量示意：门边框宽度、原锁孔位",
+     "角标「不需另外打孔」：规格核实前不能写"
+    ],
+    "copy": {
+     "lang": "越南语",
+     "text": "Nhà thuê: lắp vào lỗ cũ, trả nhà tháo ra dễ dàng",
+     "zh": "租房：装在原来的孔上，退租轻松拆回"
+    },
+    "evidence": [
+     "vn-voz-rent",
+     "vn-tinhte-stile",
+     "z-vn-dealer"
+    ],
+    "specs": [
+     "s-nodrill",
+     "s-alu",
+     "s-multipoint"
+    ]
+   }
+  }
+ },
+ "specs": [
+  {
+   "id": "s-backset",
+   "name": "锁舌中心距（backset）",
+   "need": "美国标准两档 2-3/8\" 和 2-3/4\" 都要能调",
+   "markets": [
+    "us"
+   ]
+  },
+  {
+   "id": "s-bore",
+   "name": "门面开孔直径",
+   "need": "美国 deadbolt 标准开孔 2-1/8\"（约 54mm）",
+   "markets": [
+    "us"
+   ]
+  },
+  {
+   "id": "s-thick",
+   "name": "适配门厚",
+   "need": "写清最小–最大门厚（美国常见 1-3/8\"–1-3/4\"）",
+   "markets": [
+    "us",
+    "vn"
+   ]
+  },
+  {
+   "id": "s-key",
+   "name": "外侧机械钥匙",
+   "need": "有没有、几把钥匙",
+   "markets": [
+    "us",
+    "vn"
+   ]
+  },
+  {
+   "id": "s-power",
+   "name": "外侧应急供电口",
+   "need": "有没有、什么接口（USB-C / 9V）",
+   "markets": [
+    "us"
+   ]
+  },
+  {
+   "id": "s-lowbat",
+   "name": "低电量提醒",
+   "need": "提前多少天、怎么提醒（声 / 光）",
+   "markets": [
+    "us"
+   ]
+  },
+  {
+   "id": "s-alu",
+   "name": "铝门窄边框适配",
+   "need": "门边框最窄多少 mm 能装；有没有窄体款",
+   "markets": [
+    "vn"
+   ]
+  },
+  {
+   "id": "s-multipoint",
+   "name": "多点锁体兼容",
+   "need": "能不能配 Xingfa 55 系列多点锁体",
+   "markets": [
+    "vn"
+   ]
+  },
+  {
+   "id": "s-nodrill",
+   "name": "原孔安装 / 免打孔",
+   "need": "装在原孔上要不要另外打孔；能不能拆回原锁",
+   "markets": [
+    "us",
+    "vn"
+   ]
+  },
+  {
+   "id": "s-ip",
+   "name": "防水防潮等级",
+   "need": "IP 等级；潮湿环境指纹识别表现",
+   "markets": [
+    "vn"
+   ]
+  }
+ ],
+ "pipeline": [
+  {
+   "t": "登记来源",
+   "d": "每条讨论先记下平台、链接、作者角色（买家 / 回复者 / 卖家 / 从业者）、使用地区、日期。",
+   "who": "程序"
+  },
+  {
+   "t": "拆成独立发言",
+   "d": "一段讨论拆成一条条发言：提问者和回复者分开存，卖家说的不当买家证据。",
+   "who": "AI 提炼 + 人看"
+  },
+  {
+   "t": "翻译和归类",
+   "d": "保留原文，配中文释义；按问题（能不能装 / 租房 / 开门方式 / 品牌）和场景打标。译文改了，依赖它的结论会标出来重看。",
+   "who": "AI"
+  },
+  {
+   "t": "两地同一套筛选",
+   "d": "美国和越南用同样的问题、同样的场景条件筛，避免一边挑着说。",
+   "who": "程序"
+  },
+  {
+   "t": "提交简报时核对规格",
+   "d": "简报里每个要写进图的承诺都对应一项自家规格；没核实的自动变成待核实项，不能直接发布。",
+   "who": "程序"
+  },
+  {
+   "t": "送到素材工作台",
+   "d": "同一份简报（同一版本）重复点发送会复用已有任务，不会重复派单。",
+   "who": "程序"
+  }
+ ],
+ "model": [
+  {
+   "name": "商品规格",
+   "keys": "product_id · spec_version",
+   "d": "商品、拟进入的市场、规格版本和每项规格的核实状态"
+  },
+  {
+   "name": "来源与发言",
+   "keys": "discussion_id · evidence_id",
+   "d": "原文、译文、作者角色、使用地区、来源链接、可信度（原文 / 摘要 / 推断）"
+  },
+  {
+   "name": "市场发现",
+   "keys": "market · scene · evidence_ids",
+   "d": "按市场和场景归出的结论，每条挂着支撑它的发言"
+  },
+  {
+   "name": "素材任务",
+   "keys": "brief_id · version · task_id",
+   "d": "简报的采纳状态、缺哪些规格、派给谁"
+  }
+ ]
+}

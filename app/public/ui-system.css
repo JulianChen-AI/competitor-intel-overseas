@@ -1,0 +1,157 @@
+/* 设计规范 v2（2026-12-02）：内容区统一节奏。规范说明见 设计参考/设计规范.md。
+   ui-shell.css 管外壳（深色侧栏 / 页头 / 色板），这里管内容：间距、字号、表格、标签、嵌入页。
+   只在公网演示包里加载，放在所有样式最后；选择器带 html.ui2 压过页面自己的规则。
+
+   规范（改任何页面都照这个来）：
+   - 间距只用 4 / 8 / 12 / 16 / 24 / 32；卡片内边距 20，卡片之间 16
+   - 字号只用 4 档：区块标题 15 / 正文 14 / 次要 13 / 注释 12；大数字 26
+   - 圆角：卡片 12，按钮和输入框 8，标签 999
+   - 表格：行高一致 —— 主文字一行、副文字一行，超出省略，点开再看全文；数字右对齐等宽
+   - 标签（状态）：一种尺寸（高 22），浅底无边框；颜色只表达状态（蓝=正常 / 红=有问题 / 橙=待处理 / 灰=无） */
+
+html.ui2{
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
+  --r-card:12px; --r-ctl:8px;
+  --fs-h:15px; --fs-b:14px; --fs-s:13px; --fs-x:12px;
+  --row-hover:#f7f9fc; --line-soft:#eef0f5;
+}
+
+/* ── 嵌入页（补货 / 客服）：去掉框套框，嵌进来就像看板自己的页面 ── */
+html.ui2 .rplbar{display:none}
+html.ui2 .rplframe{border:none;border-radius:0;background:transparent}
+/* 补货 / 客服这两个视图：主区变成一列，iframe 吃满剩下的高度，数据源一行贴底 —— 外层页面不再滚动，只有 iframe 里一根滚动条 */
+html.ui2 .main:has(#csView:not([style*="none"])),html.ui2 .main:has(#replenishView:not([style*="none"])){
+  padding:0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+html.ui2 .main:has(#csView:not([style*="none"])) > .topbar,html.ui2 .main:has(#replenishView:not([style*="none"])) > .topbar{margin:0;flex:none}
+html.ui2 #csView:not([style*="none"]),html.ui2 #replenishView:not([style*="none"]){flex:1;min-height:0;display:flex!important;flex-direction:column}
+html.ui2 #csView .rplframe,html.ui2 #replenishView .rplframe{flex:1;height:auto;min-height:0}
+html.ui2 .main:has(#csView:not([style*="none"])) .foot-note,html.ui2 .main:has(#replenishView:not([style*="none"])) .foot-note{
+  margin:0;padding:6px 32px;border-top:1px solid var(--line);background:var(--bg0);flex:none}
+html.ui2-embed,html.ui2-embed body{background:var(--bg0)!important}
+html.ui2-embed .main{max-width:1440px;padding:var(--s5) var(--s6) 64px}
+
+/* ── 卡片 / 区块 ── */
+html.ui2 .panel{border-radius:var(--r-card);padding:20px;margin-bottom:var(--s4);
+  border:1px solid var(--line);box-shadow:0 1px 2px rgba(15,23,42,.03)}
+html.ui2 .panel h2{font-size:var(--fs-h);font-weight:650;margin-bottom:var(--s3);gap:var(--s3);align-items:center}
+html.ui2 .panel h2 .note{font-size:var(--fs-x);color:var(--faint);font-weight:400}
+
+/* 指标卡：同高、同字号 */
+html.ui2 .kpis{gap:var(--s4);margin-bottom:var(--s4)}
+html.ui2 .kpi{padding:18px 20px;border-radius:var(--r-card);border-color:var(--line);display:flex;flex-direction:column;gap:2px;
+  box-shadow:0 1px 2px rgba(15,23,42,.03)}
+html.ui2 .kpi .k{font-size:var(--fs-x);color:var(--faint)}
+html.ui2 .kpi .v{font-size:26px;font-weight:650;line-height:1.3;font-family:inherit;letter-spacing:-.3px}
+html.ui2 .kpi .s{font-size:var(--fs-x);color:var(--sub);line-height:1.5}
+html.ui2 button.kpi.on{border-color:var(--ink);background:#fff;box-shadow:var(--ring)}
+
+/* ── 标签：一种尺寸，浅底无边框 ── */
+html.ui2 .pill{height:22px;padding:0 8px;font-size:var(--fs-x);font-weight:500;line-height:22px;border:none;border-radius:999px;
+  background:var(--graybg);color:var(--sub);gap:4px}
+html.ui2 .pill.acc{background:#eef1fd;color:#3651d4}
+html.ui2 .pill.red,html.ui2 .pill.bad{background:#fdecec;color:#c8343a}
+html.ui2 .pill.amber,html.ui2 .pill.warn{background:#fff3e6;color:#b45d0a}
+html.ui2 .pill.good{background:#e9f8ef;color:#13803c}
+html.ui2 .pill.gray,html.ui2 .pill.none{background:var(--graybg);color:var(--faint)}
+html.ui2 .pill.dash{border:1px dashed currentColor;line-height:20px}
+/* 补货页顶部那排说明（演示账号 / 快照 / 截止日…）：同一种浅灰胶囊，不再一颗颗带边框 */
+html.ui2 .chips .pill{height:26px;line-height:26px;padding:0 10px;font-size:var(--fs-x);background:#fff;border:1px solid var(--line)}
+html.ui2 .chips .pill.dash{border-style:dashed}
+html.ui2 .pill + .pill{margin-left:4px}
+
+/* ── 筛选：分段按钮、胶囊、下拉、搜索框同高 32 ── */
+html.ui2 .filters{gap:var(--s3);margin-bottom:var(--s3)}
+html.ui2 .frow{gap:var(--s2) var(--s3)}
+html.ui2 .flab{font-size:var(--fs-x);color:var(--faint);min-width:28px}
+html.ui2 .seg{border-color:var(--line2);border-radius:var(--r-ctl);height:32px;background:#fff}
+html.ui2 .seg button{padding:0 14px;font-size:var(--fs-s);line-height:30px}
+html.ui2[data-theme="light"] .seg button.on{background:var(--shell);color:#fff;font-weight:600}
+html.ui2 .fchip{height:32px;padding:0 14px;font-size:var(--fs-s);border-radius:var(--r-ctl);border-color:var(--line2);background:#fff}
+html.ui2[data-theme="light"] .fchip.on{background:var(--shell);border-color:var(--shell);color:#fff}
+html.ui2[data-theme="light"] .fchip.on .c{color:var(--lime)}
+html.ui2 .fchip .c{font-family:inherit;font-size:var(--fs-x)}
+html.ui2 select.sel,html.ui2 input.inp{height:32px;font-size:var(--fs-s);border-radius:var(--r-ctl)}
+html.ui2 select.sel{min-width:180px}
+html.ui2 input.inp{min-width:260px;padding:0 12px}
+html.ui2 .count{font-size:var(--fs-x)}
+
+/* ── 客服问题：按主题看 ── */
+html.ui2 .topics{gap:2px 32px}
+html.ui2 .trow{grid-template-columns:128px 1fr 96px;padding:6px 8px;border-radius:var(--r-ctl);gap:var(--s3)}
+html.ui2 .trow .lab{font-size:var(--fs-s);color:var(--ink)}
+html.ui2 .trow .tr{height:6px;border-radius:3px;background:#eef1f6}
+html.ui2 .trow .n{font-family:inherit;font-size:var(--fs-x);color:var(--faint)}
+html.ui2 .c-ok{background:#3651d4} html.ui2 .c-no{background:#f59e0b} html.ui2 .c-kb{background:#b8c0d2}
+html.ui2 .legend{font-size:var(--fs-x);color:var(--faint);margin-top:var(--s3);padding:0 8px}
+html.ui2 .legend i{width:8px;height:8px;border-radius:50%}
+
+/* ── 客服问题：清单表格。固定列宽 + 每格两行封顶 → 行高一致 ── */
+html.ui2 table.list{table-layout:fixed;font-size:var(--fs-b)}
+html.ui2 table.list th{padding:10px 12px;font-size:var(--fs-x);font-weight:500;color:var(--faint);background:#fff;border-bottom:1px solid var(--line)}
+html.ui2 table.list td{padding:12px;vertical-align:middle;border-bottom:1px solid var(--line-soft)}
+html.ui2 table.list th:nth-child(1){width:56px}
+html.ui2 table.list th:nth-child(3){width:124px}
+html.ui2 table.list th:nth-child(4){width:136px}
+html.ui2 table.list th:nth-child(5){width:150px}
+html.ui2 table.list th:nth-child(6){width:72px}
+html.ui2 table.list tr.q td{height:64px}
+html.ui2 table.list tr.q .qz,html.ui2 table.list tr.q .qe,html.ui2 table.list tr.q td.sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ui2 table.list tr.q .qz{font-weight:500;color:var(--ink)}
+html.ui2 table.list tr.q .qe{font-size:var(--fs-x);color:var(--faint);margin-top:2px}
+html.ui2 table.list tr.q:hover td{background:var(--row-hover)}
+html.ui2 table.list tr.q.open td{background:#f3f5fb}
+html.ui2 table.list tr.q.open .qz,html.ui2 table.list tr.q.open .qe{white-space:normal}
+html.ui2 td.n{font-family:inherit;font-weight:650;font-size:15px;padding-right:16px!important}
+html.ui2 td.d{font-family:inherit;font-size:var(--fs-x);color:var(--faint)}
+html.ui2 table.list td.sub{font-size:var(--fs-s);color:var(--sub)}
+html.ui2 tr.det td{background:#fbfcfe;padding:20px 24px!important}
+html.ui2 .blk h4{font-size:var(--fs-x)}
+html.ui2 .blk .txt{font-size:var(--fs-s);line-height:1.7;border-radius:var(--r-ctl);padding:12px 14px;background:#f7f9fc;border-color:var(--line-soft)}
+
+/* ── 补货：本周该下的单。卡片中性边框，「立即下单」改成红色标签 ── */
+html.ui2 .week{gap:var(--s3)!important}
+html.ui2 .wk{padding:16px;border-radius:var(--r-card);border-color:var(--line);gap:6px;box-shadow:0 1px 2px rgba(15,23,42,.03)}
+html.ui2 .wk.hot{border-color:var(--line)}
+html.ui2 .wk:hover{background:#fff;border-color:var(--line2);box-shadow:0 4px 14px rgba(15,23,42,.06)}
+html.ui2 .wk .t{align-items:center}
+html.ui2 .wk .nm{font-size:var(--fs-b);font-weight:650}
+html.ui2 .wk .when{font-family:inherit;font-size:var(--fs-x);font-weight:600;color:var(--sub);background:var(--graybg);border-radius:999px;padding:0 8px;line-height:22px;white-space:nowrap}
+html.ui2 .wk .when.now{color:#c8343a;background:#fdecec}
+html.ui2 .wk .ow{font-size:var(--fs-x);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.ui2 .wk .q{font-size:var(--fs-s)}
+html.ui2 .banner{border-radius:var(--r-card);padding:12px 16px;font-size:var(--fs-s)}
+html.ui2 .banner.warn{border:none;border-left:3px solid #f59e0b;background:#fff8ee}
+html.ui2 .sh{margin-bottom:var(--s3)}
+html.ui2 .sh h2{font-size:var(--fs-h);font-weight:650}
+html.ui2 .sh .note{font-size:var(--fs-x)}
+html.ui2 table.t{font-size:var(--fs-s)}
+
+/* ── 看板：卡片圆角和内边距统一 ── */
+html.ui2[data-theme="light"] .card{border-radius:var(--r-card)}
+
+/* ── 看板：产品详情里的字段表（产品基本信息 / AI 评注 / 站外情报…）──
+   标签列收窄、字号统一；缺数据不画模糊色块，原因用灰色小字说（「资料暂时无法获取」这类话保留，只是不再抢眼） */
+html.ui2 .pdsec{padding:20px 24px;margin-bottom:var(--s4)}
+html.ui2 .pdsh{margin-bottom:var(--s2);gap:var(--s2)}
+html.ui2 .pdsh .ei{width:24px;height:24px;border-radius:6px;font-size:14px;background:#f1f3f8}
+html.ui2 .pdsh .t{font-size:var(--fs-h);font-weight:650}
+html.ui2 .pdsh .n{font-size:var(--fs-x)}
+html.ui2 .pdgrid{gap:0 var(--s6);grid-auto-rows:minmax(44px,auto)}
+html.ui2 .pdrow{padding:12px 0;gap:var(--s3);border-bottom:1px solid var(--line-soft);align-items:baseline}
+html.ui2 .pdk{width:92px;font-size:var(--fs-s);color:var(--faint);padding-top:0}
+html.ui2 .pdv{font-size:var(--fs-b);line-height:1.6;color:var(--ink)}
+html.ui2 .pdrow.wide{padding:14px 0 18px;gap:var(--s2)}
+html.ui2 .pdrow.wide .pdk{font-size:var(--fs-x);font-weight:600;color:var(--sub)}
+html.ui2 .pdph{display:none}
+html.ui2 .pdpn{margin-left:0;font-size:var(--fs-x);color:var(--faint);opacity:1}
+html.ui2 .pdpn::before{content:"—";margin-right:6px;color:#c5ccdb}
+html.ui2 .pdhint{font-size:var(--fs-x)}
+html.ui2 .rt{line-height:1.75;font-size:var(--fs-b)}
+html.ui2 .rt-blk{margin-bottom:var(--s3)}
+html.ui2 .rt-q,html.ui2 .rt-note{line-height:1.7}
+html.ui2 .pdnote{font-size:var(--fs-b);line-height:1.75}
+
+/* ── 看板：需求与交付。原来是 980px 宽、贴左、没有底，和别的页不像一个产品 ── */
+html.ui2 .mr-wrap{max-width:none;background:#fff;border:1px solid var(--line);border-radius:var(--r-card);padding:20px 24px;
+  box-shadow:0 1px 2px rgba(15,23,42,.03)}
+html.ui2 .mr-head{margin-bottom:var(--s4)}

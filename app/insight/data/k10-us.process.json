@@ -1,0 +1,359 @@
+{
+ "id": "k10-us",
+ "runAt": "2026-11-30",
+ "step1": {
+  "asin": "B0V3GDLTM6",
+  "total": 449,
+  "stars": {
+   "1": 119,
+   "2": 41,
+   "3": 33,
+   "4": 68,
+   "5": 188
+  },
+  "negTotal": 193,
+  "sampled": 150,
+  "neg": {
+   "base": "1-2★ 160 条评论 · 提及 306 次",
+   "items": [
+    {
+     "name": "开锁",
+     "n": 39
+    },
+    {
+     "name": "App / 手机端",
+     "n": 37
+    },
+    {
+     "name": "指纹识别",
+     "n": 36
+    },
+    {
+     "name": "开门/打不开",
+     "n": 35
+    },
+    {
+     "name": "电池/续航",
+     "n": 27
+    },
+    {
+     "name": "安装",
+     "n": 24
+    },
+    {
+     "name": "钥匙/备用钥匙",
+     "n": 23
+    },
+    {
+     "name": "用着用着就不工作了",
+     "n": 19
+    }
+   ]
+  },
+  "pos": {
+   "base": "4-5★ 256 条评论 · 提及 531 次",
+   "items": [
+    {
+     "name": "安装",
+     "n": 102
+    },
+    {
+     "name": "指纹识别",
+     "n": 70
+    },
+    {
+     "name": "App / 手机端",
+     "n": 69
+    },
+    {
+     "name": "智能功能",
+     "n": 43
+    },
+    {
+     "name": "设置与配对",
+     "n": 40
+    },
+    {
+     "name": "钥匙/备用钥匙",
+     "n": 39
+    },
+    {
+     "name": "开锁",
+     "n": 36
+    },
+    {
+     "name": "用着好使",
+     "n": 30
+    }
+   ]
+  }
+ },
+ "step2": {
+  "calls": [
+   {
+    "via": "知乎搜索",
+    "q": "智能门锁 冬天 低温 电池 掉电快",
+    "n": 10,
+    "top": [
+     {
+      "title": "2026智能门锁电池选购指南|别让劣质电池拖垮你的智能门锁",
+      "type": "文章",
+      "author": "Tech阿乐",
+      "votes": 38,
+      "url": "https://zhuanlan.zhihu.com/p/2110714707720024680?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "智能门锁需不需要专用电池吗?一篇讲清选电池的标准答案",
+      "type": "文章",
+      "author": "数码科技圈",
+      "votes": 1,
+      "url": "https://zhuanlan.zhihu.com/p/2102055494420644781?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "冬天零下十度,偃师智能锁电池撑得住吗",
+      "type": "文章",
+      "author": "知乎用户hC5z7i8t",
+      "votes": 1,
+      "url": "https://zhuanlan.zhihu.com/p/2101634628159382931?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "全网搜索",
+    "q": "锂电池 低温 零度以下 容量下降",
+    "n": 10,
+    "top": [
+     {
+      "title": "终于知道:铅酸换锂电池最大的使用感受,就是再也回不去了 - 知乎",
+      "url": "https://zhuanlan.zhihu.com/p/2100672824843285974?utm_medium=openapi_platform&utm_source=b38f6831b176",
+      "host": "zhuanlan.zhihu.com"
+     },
+     {
+      "title": "锂电池勇闯极寒,零下110℃超“扛冻”!- · 科普中国网",
+      "url": "https://www.kepuchina.cn/article/articleinfo?ar_id=669301&business_type=100&classify=0",
+      "host": "kepuchina.cn"
+     },
+     {
+      "title": "为什么低温会让电池续航明显下降? - 知乎",
+      "url": "https://www.zhihu.com/question/2104177043634139941/answer/2104510795505845227?utm_medium=openapi_platform&utm_source=b38f6831b176",
+      "host": "zhihu.com"
+     }
+    ]
+   },
+   {
+    "via": "知乎搜索",
+    "q": "跨境电商 美国客户 客服 时差 售后",
+    "n": 10,
+    "top": [
+     {
+      "title": "3C数码配件跨境电商客服外包案例",
+      "type": "文章",
+      "author": "及时雨客服外包",
+      "votes": 0,
+      "url": "https://zhuanlan.zhihu.com/p/2069365620794201747?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "海外电商客服远程接单:给国外网店回邮件处理退换货,一小时10美元",
+      "type": "文章",
+      "author": "冷哥出海",
+      "votes": 1,
+      "url": "https://zhuanlan.zhihu.com/p/2088793021986902926?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "海外客服如何搭建高效的跨国客户服务体系",
+      "type": "文章",
+      "author": "VXI维音",
+      "votes": 0,
+      "url": "https://zhuanlan.zhihu.com/p/2106028521051140602?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "知乎搜索",
+    "q": "美国 智能家居 Alexa 智能门锁 远程",
+    "n": 10,
+    "top": [
+     {
+      "title": "认识美国智能锁品牌August,专心打造小巧的木门智能锁",
+      "type": "文章",
+      "author": "智能家居Zorro",
+      "votes": 0,
+      "url": "https://zhuanlan.zhihu.com/p/619234769?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "ESP-ZeroCode方案Matter协议无缝连接,助力家居设备通信创新",
+      "type": "文章",
+      "author": "深圳启明云端",
+      "votes": 1,
+      "url": "https://zhuanlan.zhihu.com/p/721841281?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "智能家居智能锁未来主流方向,WIFI?zigbee?蓝牙?谁更有有优势?",
+      "type": "回答",
+      "author": "涂鸦卧龙",
+      "votes": 2,
+      "url": "https://www.zhihu.com/question/527523453/answer/2447436487?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "知乎搜索",
+    "q": "美国人 为什么 喜欢 在家 开派对",
+    "n": 10,
+    "top": [
+     {
+      "title": "为什么美国的派对文化在中国无法流行起来?",
+      "type": "回答",
+      "author": "纵纹腹小鸮",
+      "votes": 626,
+      "url": "https://www.zhihu.com/question/20445088/answer/2097848755?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "欧美的约会文化和派对文化是怎么样的?",
+      "type": "回答",
+      "author": "茶包",
+      "votes": 1,
+      "url": "https://www.zhihu.com/question/9862765745/answer/2078414567265325315?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "漫谈▕ 西方国家的派对文化",
+      "type": "文章",
+      "author": "路远",
+      "votes": 14,
+      "url": "https://zhuanlan.zhihu.com/p/54654666?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "知乎搜索",
+    "q": "美国人 隐私 意识 App 用户协议 智能硬件 出海",
+    "error": "知乎接口 /api/v1/content/zhihu_search 失败：30001 rate limit exceeded",
+    "n": 0,
+    "top": []
+   },
+   {
+    "via": "知乎搜索",
+    "q": "美标门锁和国标门锁有什么区别",
+    "n": 10,
+    "top": [
+     {
+      "title": "防盗门锁体的差别?",
+      "type": "回答",
+      "author": "地球大战",
+      "votes": 74,
+      "url": "https://www.zhihu.com/question/64255206/answer/218336085?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "智能锁什么品牌比较靠谱?2026年小米/德施曼/飞利浦/三星/凯迪仕十大智能锁品牌推荐,智能锁选购指南",
+      "type": "文章",
+      "author": "颜屿",
+      "votes": 58,
+      "url": "https://zhuanlan.zhihu.com/p/381459263?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "美标、欧标、国标门锁有什么区别?",
+      "type": "回答",
+      "author": "地球大战",
+      "votes": 13,
+      "url": "https://www.zhihu.com/question/547552551/answer/2617452193?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "全网搜索",
+    "q": "美国 门锁 backset 2-3/8 2-3/4 标准",
+    "n": 10,
+    "top": [
+     {
+      "title": "UL Fire Rated ANSI Grade 2 American Standard Tubular Lockset - Handle Lock and ANSI Lock Set",
+      "url": "https://dnd-hardware.en.made-in-china.com/product/ZMWmINrjCUHJ/China-UL-Fire-Rated-ANSI-Grade-2-American-Standard-Tubular-Lockset.html",
+      "host": "dnd-hardware.en.made-in-china.com"
+     },
+     {
+      "title": "American Standard ANSI Grade Zinc Alloy Tubular Lockset for Internal Door - Handle Lock and ANSI Lock Set",
+      "url": "https://dnd-hardware.en.made-in-china.com/product/yoVEIKpdXUDn/China-American-Standard-ANSI-Grade-Zinc-Alloy-Tubular-Lockset-for-Internal-Door.html",
+      "host": "dnd-hardware.en.made-in-china.com"
+     },
+     {
+      "title": "智能门锁安装教程:装错1个细节一年卡死怎么修?5个关键数字装前必查__财经头条__新浪财经",
+      "url": "https://t.cj.sina.com.cn/articles/view/7879776523/1d5abd90b06804um64",
+      "host": "t.cj.sina.com.cn"
+     }
+    ]
+   },
+   {
+    "via": "问题回答摘要",
+    "q": "https://www.zhihu.com/question/547552551",
+    "n": 1,
+    "top": []
+   }
+  ],
+  "zhida": {
+   "q": "中国品牌的智能门锁卖到美国（亚马逊），最容易因为气候、居住习惯、生活文化和使用习惯的差异踩哪些坑？请结合知乎上的讨论，给出 5 个具体例子，每个说明：美国买家会怎么抱怨、背后的原因、卖家该怎么改。",
+   "model": "zhida-thinking-1p5",
+   "chars": 2546
+  }
+ },
+ "step3": {
+  "by": "试跑：卡片由 Claude 汇总（正式版换成接入的大模型），依据来自知乎搜索 / 知乎直答 / 全网搜索 / 评论库",
+  "hits": 71,
+  "cards": [
+   {
+    "tag": "气候",
+    "title": "说好半年，冬天三四个月就没电",
+    "quotes": 2,
+    "zhihu": 2,
+    "web": 0,
+    "zhida": true,
+    "own": 1
+   },
+   {
+    "tag": "时差",
+    "title": "客服电话永远打不通",
+    "quotes": 2,
+    "zhihu": 3,
+    "web": 0,
+    "zhida": false,
+    "own": 1
+   },
+   {
+    "tag": "生态",
+    "title": "「智能锁怎么不能远程？」",
+    "quotes": 2,
+    "zhihu": 3,
+    "web": 0,
+    "zhida": true,
+    "own": 0
+   },
+   {
+    "tag": "生活方式",
+    "title": "开派对时门一直锁着",
+    "quotes": 1,
+    "zhihu": 2,
+    "web": 0,
+    "zhida": false,
+    "own": 1
+   },
+   {
+    "tag": "隐私与合规",
+    "title": "App 协议把买家吓跑了",
+    "quotes": 1,
+    "zhihu": 2,
+    "web": 0,
+    "zhida": false,
+    "own": 0
+   }
+  ]
+ },
+ "step4": {
+  "per": {
+   "产品": 5,
+   "Listing": 5,
+   "客服": 4,
+   "主图": 2
+  },
+  "listing": 4,
+  "cs": 2,
+  "image": 1
+ }
+}

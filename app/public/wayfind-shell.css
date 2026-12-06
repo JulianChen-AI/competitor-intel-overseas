@@ -1,0 +1,224 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Wayfind (deal 1/3, seed prompt-3346·fc68dcd7·2026-12-03·r0) · redesign: full
+ * nav: kept (the board's sidebar, 18 destinations), restyled to paper-2 with an ink rule · signature: per screen · states: kept · wayfind: platform
+ * axes: light/mono/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H2 E3 S2 R3 V3 · weakest: H, the old screens keep their own composition until each is rebuilt; this sheet only moves them onto the Wayfind palette, faces, radius and rules */
+/* Hallmark · waive 64 · mono is the material (Wayfind) */
+
+/* 公网演示版的看板外壳 + 旧页面的配色映射（2026-12-03，hallmark redesign）。
+   放在 ui-shell.css / ui-system.css 之后加载；颜色全部取自 tokens.css。
+   旧页面自己的变量（--ink / --line / --acc …）在这里改指向 Wayfind 的 token，没重做布局的页面也先换上同一套颜色、方角和字体。 */
+
+html.ui2[data-theme="light"]{
+  --font-body:ui-monospace,"SF Mono","Chivo Mono",Menlo,Consolas,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace;
+  --mono:var(--font-body);
+  --shell:var(--color-ink); --shell-2:var(--color-ink-2); --shell-3:var(--color-ink-2); --shell-line:var(--color-ink-rule);
+  --shell-ink:var(--color-paper); --shell-sub:var(--color-rule); --lime:var(--color-accent-2); --lime-ink:var(--color-ink); --cyan:var(--color-accent);
+  --bg0:var(--color-paper); --bg1:var(--color-paper); --panel:var(--color-paper-3); --panel2:var(--color-paper); --solid:var(--color-paper-3); --solid2:var(--color-paper); --stick:var(--color-paper-3);
+  --line:var(--color-rule); --line2:var(--color-rule);
+  --ink:var(--color-ink); --sub:var(--color-ink-2); --faint:var(--color-muted); --txt:var(--color-ink);
+  --acc:var(--color-accent); --acc2:var(--color-accent); --accbg:color-mix(in oklch,var(--color-accent) 10%,var(--color-paper-3));
+  --red:var(--color-error); --redbg:color-mix(in oklch,var(--color-error) 10%,var(--color-paper-3));
+  --green:var(--color-success); --greenbg:color-mix(in oklch,var(--color-success) 10%,var(--color-paper-3));
+  --amber:var(--color-ink-2); --amberbg:color-mix(in oklch,var(--color-accent-2) 45%,var(--color-paper-3));
+  --gray:var(--color-muted); --graybg:var(--color-paper-2);
+  --cgrid:var(--color-paper-2); --caxis:var(--color-muted); --cdot:var(--color-paper-3); --ctipbg:var(--color-paper-3);
+  --ring:0 0 0 2px var(--color-focus);
+  --row-hover:var(--color-paper-2); --line-soft:var(--color-rule);
+  --r-card:0; --r-ctl:0;
+}
+html.ui2 body{font-family:var(--font-body);font-variant-numeric:tabular-nums}
+html.ui2[data-theme="light"],html.ui2[data-theme="light"] body{background:var(--color-paper)}
+html.ui2 :focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+
+/* ── 侧栏：第二种中性色（paper-2）+ 2px 墨线；选中填墨 ── */
+html.ui2[data-theme="light"] .side{background:var(--color-paper-2);border-right:var(--rule-bar) solid var(--color-ink);color:var(--color-ink);padding:var(--space-md) var(--space-sm) var(--space-sm);gap:var(--space-sm)}
+html.ui2 .side .brand{padding:0 var(--space-xs) var(--space-xs);gap:var(--space-sm)}
+html.ui2 .side .brand .logo{width:32px;height:32px;border-radius:0;background:var(--color-ink);color:var(--color-paper);box-shadow:none;font-size:18px}
+html.ui2 .side .brand .bt{font-size:var(--text-md);font-weight:800;color:var(--color-ink);letter-spacing:0}
+html.ui2 .side .brand .bs{font-size:var(--text-xs);color:var(--color-muted);letter-spacing:0}
+html.ui2 .side .navlabel,html.ui2 .side .deptHead{color:var(--color-muted);font-size:var(--text-xs);letter-spacing:0;font-weight:500;text-transform:none}
+html.ui2 .side .deptHead{padding:var(--space-2xs) var(--space-xs);margin:var(--space-sm) 0 var(--space-3xs);border-radius:0}
+html.ui2 .side .deptHead:hover{color:var(--color-ink);background:transparent}
+html.ui2 .side .deptHead .dcnt{font-size:var(--text-xs)}
+html.ui2 .side .nav .item{color:var(--color-ink-2);font-size:var(--text-sm);line-height:1.4;padding:var(--space-xs) var(--space-xs);gap:var(--space-sm);border-radius:0;border:0;
+  transition:background-color var(--dur-micro) steps(1),color var(--dur-micro) steps(1)}
+html.ui2 .side .nav .item:hover{background:var(--color-paper);color:var(--color-ink)}
+html.ui2[data-theme="light"] .side .nav .item.on{background:var(--color-ink);color:var(--color-paper);font-weight:500;box-shadow:none;border:0}
+html.ui2 .side .nav .item .av{width:22px;height:22px;border-radius:0;font-size:var(--text-xs);font-weight:500;background:var(--color-paper-3);color:var(--color-ink);box-shadow:inset 0 0 0 1px var(--color-rule)}
+html.ui2 .side .nav .item .av:has(> .lic){background:transparent;box-shadow:none;color:var(--color-ink-2);font-size:17px}
+html.ui2[data-theme="light"] .side .nav .item.on .av{background:var(--color-accent-2);color:var(--color-ink);box-shadow:none}
+html.ui2[data-theme="light"] .side .nav .item.on .av:has(> .lic){background:transparent;color:var(--color-paper)}
+html.ui2 .side .nav .item .cnt{color:var(--color-muted);font-size:var(--text-xs)}
+html.ui2 .side .nav .item.on .cnt{color:var(--color-rule)}
+html.ui2 .side .foot{border-top:var(--rule-hair) solid var(--color-rule);color:var(--color-muted);font-size:var(--text-xs);padding-top:var(--space-sm)}
+html.ui2 .side .foot .ua{border-radius:0;background:var(--color-ink);color:var(--color-accent-2)}
+html.ui2 .sideNav{scrollbar-color:var(--color-rule) transparent}
+html.ui2 .sideNav::-webkit-scrollbar-thumb{background:var(--color-rule)}
+html.ui2 .side [data-insight] .navlabel span{background:var(--color-accent)!important;color:var(--color-accent-ink)!important;border-radius:0;font-weight:500}
+
+/* ── 页头：纸面 + 2px 墨线，不要渐变 ── */
+html.ui2 .main>.topbar{background:var(--color-paper);color:var(--color-ink);border-bottom:var(--rule-bar) solid var(--color-ink);padding:var(--space-md) 26px var(--space-sm)}
+html.ui2 .main>.topbar h1{color:var(--color-ink);font-size:var(--text-xl);font-weight:800;letter-spacing:-0.01em}
+html.ui2 .main>.topbar h1 .lic{color:var(--color-ink)}
+html.ui2 .main>.topbar .qtip{color:var(--color-muted);border-color:var(--color-rule)}
+html.ui2 .main>.topbar .snap,html.ui2[data-theme="light"] .main>.topbar .monBtn{background:var(--color-paper-3);border:var(--rule-hair) solid var(--color-rule);border-radius:0;color:var(--color-muted);font-size:var(--text-xs);height:32px}
+html.ui2[data-theme="light"] .main>.topbar .monBtn b,html.ui2 .main>.topbar .monBtn .st{color:var(--color-ink)}
+html.ui2[data-theme="light"] .main>.topbar .monBtn.on{border:var(--rule-bar) solid var(--color-ink);background:var(--color-paper-3)}
+html.ui2 .main>.topbar .monBtn .dim{color:var(--color-muted)}
+
+/* 单页（补货 / 评论 / 权限）顶条 */
+html.ui2[data-theme="light"] .proto,html.ui2[data-theme="light"] body>.bar{background:var(--color-paper);color:var(--color-muted);border-bottom:var(--rule-bar) solid var(--color-ink)}
+html.ui2[data-theme="light"] .proto b,html.ui2 body>.bar>span:first-child{color:var(--color-ink)}
+html.ui2[data-theme="light"] .proto .tag{background:var(--color-ink);color:var(--color-paper);border-radius:0}
+html.ui2[data-theme="light"] .proto a,html.ui2[data-theme="light"] body>.bar a{background:transparent;border:var(--rule-hair) solid var(--color-rule);border-radius:0;color:var(--color-ink)}
+
+/* ── 旧页面的面、控件：方角、墨线、无阴影 ── */
+html.ui2[data-theme="light"] .card,html.ui2 .panel,html.ui2 .kpi,html.ui2 .wk,html.ui2 .mr-wrap,html.ui2 .pdsec{border-radius:0;box-shadow:none;border:var(--rule-hair) solid var(--color-rule)}
+html.ui2[data-theme="light"] .glow{box-shadow:none}
+html.ui2 .pdsh .ei{border-radius:0;background:var(--color-paper-2)}
+html.ui2[data-theme="light"] .chip,html.ui2[data-theme="light"] .ftag,html.ui2 .fchip,html.ui2 .seg{border-radius:0;border:var(--rule-hair) solid var(--color-ink);background:var(--color-paper-3);color:var(--color-ink-2)}
+html.ui2[data-theme="light"] .chip.on,html.ui2[data-theme="light"] .ftag.on,html.ui2[data-theme="light"] .chip.base,html.ui2[data-theme="light"] .fchip.on,html.ui2[data-theme="light"] .seg button.on{
+  background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+html.ui2[data-theme="light"] .chip.on .n,html.ui2[data-theme="light"] .ftag.on .c,html.ui2[data-theme="light"] .fchip.on .c{color:var(--color-accent-2)}
+html.ui2 .pill,html.ui2 .badge,html.ui2 .locchip,html.ui2 .tag{border-radius:0}
+html.ui2[data-theme="light"] .btn.pri,html.ui2[data-theme="light"] .mr-btn.pri,html.ui2 #stuModeBar button.on{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-ink);border-radius:0}
+html.ui2[data-theme="light"] .btn.pri .i{stroke:var(--color-accent-ink)}
+html.ui2 .btn,html.ui2 .mr-btn{border-radius:0}
+html.ui2 select:not([multiple]),html.ui2 input:is([type=text],[type=search],[type=number],:not([type])),html.ui2 textarea{border-radius:0;border-color:var(--color-ink);background-color:var(--color-paper-3)}
+html.ui2 :is(input,textarea,select):focus{border-color:var(--color-ink);box-shadow:none;outline:2px solid var(--color-focus);outline-offset:-4px}
+html.ui2 .qtipPop{border-radius:0;box-shadow:var(--shadow-card);border:var(--rule-bar) solid var(--color-ink)}
+html.ui2 .wk .when{border-radius:0}
+html.ui2 .wk .when.now{background:var(--color-accent-2);color:var(--color-ink)}
+html.ui2 .banner.warn{border:var(--rule-bar) solid var(--color-accent-2);background:var(--color-paper-3)}
+html.ui2 img{border-radius:0}
+
+/* ══ 首页 / 负责人看板 / 产品详情（2026-12-03 重排）══
+   顶部四个数连成一条；采集时间轴提到产品上面做一整条；五个指标一行连成一条；彩色图标砖、紫色竖条去掉。 */
+#ui2Kpis{gap:0!important;border:var(--rule-bar) solid var(--color-ink);margin-bottom:var(--space-md)}
+#ui2Kpis .u2k{border:0;border-radius:0;box-shadow:none;background:var(--color-paper-3);padding:var(--space-sm) var(--space-md)}
+#ui2Kpis .u2k + .u2k{border-left:var(--rule-hair) solid var(--color-rule)}
+#ui2Kpis .u2k .v{font-weight:800;color:var(--color-ink)}
+#ui2Kpis .u2k .v .sep{color:var(--color-rule)}
+#ui2Kpis .u2k.dark{background:var(--color-ink);color:var(--color-paper);border-left:0}
+#ui2Kpis .u2k.dark .l,#ui2Kpis .u2k.dark .s,#ui2Kpis .u2k.dark .l .lic{color:var(--color-rule)}
+#ui2Kpis .u2k.dark .v{color:var(--color-accent-2)}
+#ui2Kpis .u2k.dark .v small{color:var(--color-rule)}
+
+html.ui2 .pcard{border-radius:0;border:var(--rule-hair) solid var(--color-rule);background:var(--color-paper-3);transition:border-color var(--dur-micro) steps(1),background-color var(--dur-micro) steps(1)}
+html.ui2 .pcard:hover{transform:none;background:var(--color-paper-3);border-color:var(--color-ink)}
+html.ui2[data-theme="light"] .pcard.on{border:var(--rule-bar) solid var(--color-ink);box-shadow:none;background:var(--color-paper-3)}
+html.ui2 .pcard .pimg{border-radius:0;background:var(--color-paper-3)}
+html.ui2 .strip::-webkit-scrollbar-thumb{background:var(--color-rule);border-radius:0}
+
+html.ui2 .hero .himg{border-radius:0;border-color:var(--color-rule);background:var(--color-paper-3)}
+html.ui2 .fchg{border-radius:0;background:var(--color-paper);border:var(--rule-hair) solid var(--color-rule)}
+html.ui2 .fchg .delta,html.ui2 .kpi .trend{border-radius:0}
+html.ui2 .sect-t .bar{display:none}
+html.ui2 .kpi .ic{background:transparent!important;color:var(--color-ink)!important;width:auto;height:auto;border-radius:0;font-size:18px}
+html.ui2 .kpi .khead{margin-bottom:var(--space-sm);gap:var(--space-xs)}
+html.ui2 .kpi .kk{font-weight:500}
+html.ui2 .kpi .kv{font-weight:800}
+
+@media (min-width:1081px){
+  /* 时间轴：产品上方一整条 */
+  html.ui2 .toprow{grid-template-columns:minmax(0,1fr);gap:var(--space-md)}
+  html.ui2 .toprow .timeline{order:-1;flex-direction:row;align-items:center;gap:var(--space-lg);padding:var(--space-sm) var(--space-md)}
+  html.ui2 .toprow .timeline .tl-head{flex:none;margin:0}
+  html.ui2 .toprow .timeline .tl-wrap{flex:1;min-width:0}
+  html.ui2 .toprow .hero-top{max-width:44%}
+  html.ui2 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0;border:var(--rule-hair) solid var(--color-rule)}
+  html.ui2 .fgrid .fchg{border:0;border-left:var(--rule-hair) solid var(--color-rule);margin-left:-1px}
+  /* 五个指标：一行，连成一条 */
+  html.ui2 #detail .kpis{grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:var(--rule-bar) solid var(--color-ink)}
+  html.ui2 #detail .kpis .kpi{border:0;padding:var(--space-md)}
+  html.ui2 #detail .kpis .kpi + .kpi{border-left:var(--rule-hair) solid var(--color-rule)}
+  html.ui2 #detail .kpi .kbody{flex-direction:column;gap:var(--space-xs)}
+  html.ui2 #detail .kpi .kv{align-self:flex-start;font-size:var(--text-xl)}
+  html.ui2 #detail .kpi .ksub{border-left:0;border-top:var(--rule-hair) solid var(--color-rule);padding-left:0;padding-top:var(--space-xs);font-size:var(--text-xs);font-weight:500}
+  html.ui2 #detail .kpi .trend{top:var(--space-sm);right:var(--space-sm)}
+}
+
+/* ── 图表：粉 / 黄 / 绿三条线改成钴蓝（价格）、墨色（排名）、灰（小类）。SVG 上是属性颜色，CSS 能直接盖 ── */
+html.ui2 svg [stroke="#f472b6"]{stroke:var(--color-accent)} html.ui2 svg [fill="#f472b6"]{fill:var(--color-accent)} html.ui2 svg stop[stop-color="#f472b6"]{stop-color:var(--color-accent)}
+html.ui2 svg [stroke="#fbbf24"]{stroke:var(--color-ink)} html.ui2 svg [fill="#fbbf24"]{fill:var(--color-ink)} html.ui2 svg stop[stop-color="#fbbf24"]{stop-color:var(--color-ink)}
+html.ui2 svg [stroke="#34d399"]{stroke:var(--color-muted)} html.ui2 svg [fill="#34d399"]{fill:var(--color-muted)} html.ui2 svg stop[stop-color="#34d399"]{stop-color:var(--color-muted)}
+html.ui2 .charts{align-items:start}
+
+/* ══ 产品详情类（门锁产品经理 / 站外情报 / 广告建议 / 产品对比）══
+   「看什么」一行：方格相接、不换行；全展开 / 全收起退成文字按钮。头部的价格 / 排名 / 评分做成相接的方格。 */
+html.ui2 .cmpbar{padding:var(--space-sm) var(--space-md);gap:var(--space-sm)}
+html.ui2 .cmprow{gap:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+html.ui2 .cmplab{font-size:var(--text-xs);font-weight:500;color:var(--color-muted);min-width:0;margin-right:var(--space-sm)}
+html.ui2 .cmprow > .chip{flex:none;height:32px;display:inline-flex;align-items:center;padding:0 var(--space-sm);font-size:var(--text-sm);white-space:nowrap;margin:0}
+html.ui2 .cmprow > .chip + .chip{margin-left:-1px}
+html.ui2 .cmprow > span[style*="margin-left:auto"] + .chip,html.ui2 .cmprow > span[style*="margin-left:auto"] ~ .chip{border:0;background:transparent;text-decoration:underline;text-underline-offset:.2em;color:var(--color-ink-2);padding:0 var(--space-xs);margin-left:0}
+html.ui2 .cmprow > .chip span[style*="opacity"]{opacity:1!important;color:var(--color-muted)}
+html.ui2[data-theme="light"] .cmprow > .chip.on span[style*="opacity"]{color:var(--color-accent-2)}
+html.ui2 .pdhero img{border-radius:0;background:var(--color-paper-3);border:var(--rule-hair) solid var(--color-rule)}
+html.ui2 .pdhero .nm{font-weight:800}
+html.ui2 .pdkpi{gap:0}
+html.ui2 .pdkpi .k{border-radius:0;background:var(--color-paper-3);border:var(--rule-hair) solid var(--color-ink);padding:var(--space-xs) var(--space-sm);font-size:var(--text-xs);color:var(--color-muted)}
+html.ui2 .pdkpi .k + .k{border-left:0}
+html.ui2 .pdkpi .k b{font-size:var(--text-md);font-weight:800;color:var(--color-ink)}
+html.ui2 .pdown{border-radius:0}
+html.ui2 .locchip{border-radius:0;font-size:var(--text-xs)}
+
+/* ══ 销量与补货（replenish.html）══
+   顶部五个说明胶囊退成一行灰字（它们是说明，不是控件）；负责人页签做成相接方格，红色圆点数字改成黄底墨字；
+   补货表列组头上的彩色粗线去掉，表头下面 2px 墨线。 */
+html.ui2 body{background:var(--color-paper);background-attachment:scroll}
+html.ui2 .brand .logo{background:var(--color-ink)}
+html.ui2 #topchips{gap:var(--space-2xs) var(--space-lg);align-items:center}
+html.ui2 #topchips > .chip{height:auto;line-height:1.5;padding:0;border:0!important;background:transparent!important;color:var(--color-muted);font-size:var(--text-xs);border-radius:0}
+html.ui2 #topchips > .chip .dot{display:none}
+html.ui2 #topchips > .chip.warn{color:var(--color-ink)}
+html.ui2 #topchips > .btn.pri{margin-left:auto}
+html.ui2 .ptabs{gap:0;margin:var(--space-sm) 0}
+html.ui2 .ptab{border-radius:0;border:var(--rule-hair) solid var(--color-ink);background:var(--color-paper-3);color:var(--color-ink-2);font-size:var(--text-sm);height:34px;padding:0 var(--space-sm)}
+html.ui2 .ptab + .ptab{margin-left:-1px}
+html.ui2[data-theme="light"] .ptab.on{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+html.ui2 .ptab .n{font-family:inherit;color:var(--color-muted)}
+html.ui2 .ptab.on .n{color:var(--color-rule)}
+html.ui2 .ptab .rd{font-family:inherit;border-radius:0;background:var(--color-accent-2);color:var(--color-ink);font-weight:500}
+html.ui2 .ptab .xc{border-radius:0;color:var(--color-ink-2);border-color:var(--color-ink-2)}
+html.ui2 .t tr.gh th{border-top:0;letter-spacing:0;color:var(--color-ink)}
+html.ui2 .t thead tr:last-child th{border-bottom:var(--rule-bar) solid var(--color-ink)}
+html.ui2 .mt th.fc,html.ui2 .mt td.fc{background:var(--color-paper)}
+html.ui2 .mt th.fc{background:var(--color-paper-2)}
+
+/* ── 收尾：Wayfind 全站方角（圆点、加载转圈除外）。旧页面零散的圆角太多，一条规则统一，比一个个找省事也不漏 ── */
+html.ui2 body :is(div,section,article,aside,header,nav,button,a,span,label,input,select,textarea,img,table,details,summary,figure,canvas):not([class*="dot"]):not(.spin):not(.sdot){border-radius:0!important}
+
+/* ══ 评论看板（negrev）星级堆叠柱 ══
+   hallmark data-viz：一组数据说话，其余中性。差评（1★、2★）是钴蓝深浅两档，压在底部；3–5★ 三档灰，越好越浅；段间 1px 白缝。 */
+html.ui2 .chartbox .b1,html.ui2 .legend i.b1{fill:var(--color-accent);background:var(--color-accent)}
+html.ui2 .chartbox .b2,html.ui2 .legend i.b2{fill:color-mix(in oklch,var(--color-accent) 50%,var(--color-paper-3));background:color-mix(in oklch,var(--color-accent) 50%,var(--color-paper-3))}
+html.ui2 .chartbox .b3,html.ui2 .legend i.b3{fill:color-mix(in oklch,var(--color-muted) 60%,var(--color-rule));background:color-mix(in oklch,var(--color-muted) 60%,var(--color-rule))}
+html.ui2 .chartbox .b4,html.ui2 .legend i.b4{fill:var(--color-rule);background:var(--color-rule)}
+html.ui2 .chartbox .b5,html.ui2 .legend i.b5{fill:var(--color-paper-2);background:var(--color-paper-2)}
+html.ui2 .chartbox :is(.b1,.b2,.b3,.b4,.b5){stroke:var(--color-paper-3);stroke-width:1px}
+html.ui2 .legend i.b5{box-shadow:inset 0 0 0 1px var(--color-rule)}
+html.ui2 .chartbox .grid{stroke:var(--color-rule)}
+html.ui2 .chartbox .axis{fill:var(--color-muted)}
+html.ui2 .chartbox .part{stroke:var(--color-muted);opacity:1}
+html.ui2 .chartbox .hit:hover{fill:var(--color-paper-2);opacity:.5}
+html.ui2 .legend i{border-radius:0!important}
+
+/* ── 渲染层收尾（sloplint 26a / 34 / 75）── */
+html.ui2,html.ui2 body{overflow-x:clip}
+html.ui2 .rplframe:focus-visible{outline:2px solid var(--color-focus);outline-offset:-2px}
+html.ui2 .side [data-insight] .navlabel span,html.ui2 .new{font-size:11px!important}
+
+/* ── 窄屏侧栏：原来是所有栏目平铺换行成一大块；改成一行：左边品牌，右边栏目横向滑动，不换行 ── */
+@media (max-width:820px){
+  html.ui2[data-theme="light"] .side{flex-wrap:nowrap;align-items:center;gap:var(--space-sm);padding:var(--space-xs) var(--space-sm);border-right:0;border-bottom:var(--rule-bar) solid var(--color-ink);position:sticky;top:0;z-index:var(--z-sticky)}
+  html.ui2 .side .brand{padding:0;flex:none}
+  html.ui2 .side .brand .bs,html.ui2 .side .brand .bt{display:none}
+  html.ui2 .side .brand .logo{width:28px;height:28px;font-size:16px}
+  html.ui2 .side .foot,html.ui2 .side [data-insight] .navlabel{display:none!important}
+  html.ui2 .sideNav{flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+  html.ui2 .sideNav::-webkit-scrollbar{display:none}
+  html.ui2 .sideNav,html.ui2 .side .nav,html.ui2 .side .deptBody,html.ui2 .sideNav > *{display:flex;flex-direction:row;flex-wrap:nowrap!important;gap:0;align-items:center}
+  html.ui2 .side .nav .item{flex:none;white-space:nowrap;padding:var(--space-xs) var(--space-sm);font-size:var(--text-sm);gap:var(--space-xs)}
+  html.ui2 .side .nav .item .av{width:20px;height:20px}
+}

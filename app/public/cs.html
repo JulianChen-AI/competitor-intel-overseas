@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head><script src="/demo-badge.js"></script><script src="/ui-shell.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>客服问题 · 竞品情报台</title>
+<meta name="description" content="客户在网站聊天和邮件里问了什么、有没有标准答复、哪些该交给产品。">
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/icons.css">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/base.css">
+<style>
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Wayfind (deal 1/3, seed prompt-3346·fc68dcd7·2026-12-03·r0) · redesign: full
+ * nav: kept (the board's sidebar; this page sits in its iframe) · signature: the question queue, the unanswered count on an ink plate · states: loading, empty, error, full · wayfind: platform
+ * axes: light/mono/cool · posture: committed · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P3 H3 E3 S2 R3 V3 · weakest: S, the detail pane is long prose; set it at 16px on paper-3 with one bordered answer box and nothing else boxed */
+/* Hallmark · dropped #fTopic · the topic column on the left does what the topic select and the bars did; the four figures moved into the header row */
+/* Hallmark · waive 39b · button.q 76px and button.fig 62px are the queue rows and the header figures · rows and figures, not controls; their height is the queue's measure */
+/* Hallmark · answered F4 · one filled primary (复制英文答复); .cells button.on is the chosen state and .btn.ok the two-second "copied" state */
+/* Hallmark · waive 64 · Wayfind names mono as its material · Latin and figures set in mono; Chinese falls through to the system face */
+/* Hallmark · face: the system mono (SF Mono / Consolas) in place of Chivo Mono · Google Fonts does not load for the judges on mainland networks; self-host Chivo Mono later if wanted */
+
+:root{
+  --font-body:ui-monospace,"SF Mono","Chivo Mono",Menlo,Consolas,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace;
+  --font-display:var(--font-body);
+  --nav-w:232px; --queue-w:448px; --bar-h:64px; --row-h:76px; --ctl-h:36px;
+}
+
+html{overflow-x:clip}
+body{font-size:var(--text-md);font-variant-numeric:tabular-nums;height:100vh;overflow:clip;display:flex;flex-direction:column}
+button:disabled{opacity:.55;cursor:not-allowed}
+button{background:none;border:0;color:inherit;cursor:pointer;padding:0;text-align:left}
+.lic{vertical-align:-0.14em}
+
+/* 单独打开时的顶条（嵌进看板时藏掉） */
+.proto{display:flex;align-items:center;gap:var(--space-md);padding:0 var(--space-lg);height:44px;flex:none;
+  border-bottom:var(--rule-bar) solid var(--color-ink);font-size:var(--text-sm);color:var(--color-muted)}
+.proto .grow{flex:1}
+.proto b{color:var(--color-ink);font-weight:500}
+.proto a{color:var(--color-ink);white-space:nowrap}
+.proto .tbtn{display:none}
+html.embed .proto{display:none}
+html.embed .bar h1{display:none}
+html.embed .figs{margin-left:calc(var(--space-lg) * -1)}
+
+/* 页头：标题 + 一排数字。「还没答复」是唯一一块墨色铭牌 */
+.bar{display:flex;align-items:stretch;gap:var(--space-lg);height:var(--bar-h);padding:0 0 0 var(--space-lg);flex:none;
+  border-bottom:var(--rule-bar) solid var(--color-ink);background:var(--color-paper)}
+.bar h1{font-size:var(--text-xl);max-width:none;align-self:center;white-space:nowrap;text-wrap:balance}
+.figs{display:flex;align-items:stretch;margin-left:auto}
+.fig{display:flex;flex-direction:column;justify-content:center;padding:0 var(--space-lg);border-left:var(--rule-hair) solid var(--color-rule);min-width:0}
+.fig b{font-size:var(--text-lg);font-weight:800;line-height:1.1;white-space:nowrap}
+.fig b small{font-size:var(--text-sm);font-weight:500;margin-left:2px}
+.fig span{font-size:var(--text-xs);color:var(--color-muted);white-space:nowrap;margin-top:2px}
+button.fig{transition:background-color var(--dur-micro) steps(1)}
+button.fig:hover{background:var(--color-paper-2)}
+button.fig.on{box-shadow:inset 0 -4px 0 var(--color-accent)}
+.fig.plate{background:var(--color-ink);color:var(--color-paper);border-left:0}
+.fig.plate b{color:var(--color-accent-2);font-size:var(--text-xl)}
+.fig.plate span{color:var(--color-rule)}
+button.fig.plate:hover{background:var(--color-ink-2)}
+
+/* 三栏：主题 / 问题队列 / 详情，各自滚动 */
+.desk{flex:1;min-height:0;display:grid;grid-template-columns:var(--nav-w) var(--queue-w) minmax(0,1fr)}
+.pane{min-height:0;overflow:auto}
+
+/* 第一栏：主题 */
+.topics{border-right:var(--rule-hair) solid var(--color-rule);padding:var(--space-md) var(--space-sm) var(--space-xl)}
+.topics h2{font-size:var(--text-xs);font-weight:500;letter-spacing:0;color:var(--color-muted);padding:0 var(--space-xs) var(--space-xs);max-width:none}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-xs);width:100%;height:var(--ctl-h);padding:0 var(--space-xs);
+  font-size:var(--text-sm);color:var(--color-ink-2);transition:background-color var(--dur-micro) steps(1)}
+.trow:hover{background:var(--color-paper-2)}
+.trow .lab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .n{display:flex;align-items:center;gap:var(--space-2xs);font-size:var(--text-xs);color:var(--color-muted)}
+.late{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 var(--space-2xs);background:var(--color-accent-2);color:var(--color-ink);font-size:var(--text-xs);font-weight:500}
+.trow.on{background:var(--color-ink);color:var(--color-paper)}
+.trow.on .n{color:var(--color-rule)}
+.tnote{font-size:var(--text-xs);color:var(--color-muted);padding:var(--space-sm) var(--space-xs) 0;line-height:1.5}
+
+/* 第二栏：问题队列 */
+.queue{border-right:var(--rule-bar) solid var(--color-ink);display:flex;flex-direction:column;overflow:hidden}
+.tools{flex:none;padding:var(--space-sm) var(--space-md);display:flex;flex-direction:column;gap:var(--space-xs);border-bottom:var(--rule-bar) solid var(--color-ink)}
+.trow2{display:flex;flex-wrap:wrap;gap:var(--space-xs);align-items:center;min-width:0}
+.cells{display:inline-flex;flex:none}
+.cells button{height:32px;padding:0 var(--space-sm);font-size:var(--text-sm);border:var(--rule-bar) solid var(--color-ink);white-space:nowrap;
+  transition:background-color var(--dur-micro) steps(1),color var(--dur-micro) steps(1)}
+.cells button + button{margin-left:calc(var(--rule-bar) * -1)}
+.cells button:hover{background:var(--color-paper-2)}
+.cells button.on{background:var(--color-ink);color:var(--color-paper)}
+.cells .c{font-size:var(--text-xs);margin-left:var(--space-2xs);opacity:.7}
+.sel,.inp{height:32px;border:var(--rule-bar) solid var(--color-ink);border-radius:0;background:var(--color-paper-3);color:var(--color-ink);font-size:var(--text-sm);min-width:0}
+.sel{padding:0 var(--space-xs);flex:none;max-width:150px}
+.inp{padding:0 var(--space-sm);flex:1}
+.sel:focus-visible,.inp:focus-visible{outline:2px solid var(--color-focus);outline-offset:-4px}
+.qhead{flex:none;display:flex;align-items:baseline;gap:var(--space-xs);padding:var(--space-sm) var(--space-md) var(--space-xs);font-size:var(--text-xs);color:var(--color-muted)}
+.qhead b{font-size:var(--text-sm);font-weight:500;color:var(--color-ink)}
+.qhead .grow{flex:1}
+#listWrap{flex:1;min-height:0;overflow:auto}
+.q{display:grid;grid-template-columns:52px minmax(0,1fr);gap:var(--space-sm);align-items:center;width:100%;height:var(--row-h);padding:0 var(--space-md) 0 var(--space-xs);
+  border-bottom:var(--rule-hair) solid var(--color-rule);transition:background-color var(--dur-micro) steps(1)}
+.q:hover{background:var(--color-paper-2)}
+.q .n{font-size:var(--text-lg);font-weight:800;text-align:right}
+.q .n.zero{color:var(--color-muted);font-weight:400}
+.q .z{font-size:var(--text-md);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.q .m{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-2xs);font-size:var(--text-xs);color:var(--color-muted);white-space:nowrap;overflow:hidden}
+.q .m span{overflow:hidden;text-overflow:ellipsis}
+.st{flex:none;height:18px;line-height:18px;padding:0 var(--space-2xs);font-weight:500}
+.st.unanswered{background:var(--color-accent-2);color:var(--color-ink)}
+.st.to_review{border:var(--rule-hair) solid var(--color-muted);line-height:16px}
+.st.prod{background:var(--color-ink);color:var(--color-paper)}
+.q.open{background:var(--color-ink);color:var(--color-paper)}
+.q.open .n{color:var(--color-accent-2)}
+.q.open .m{color:var(--color-rule)}
+.q.open .st.prod{background:var(--color-paper);color:var(--color-ink)}
+
+/* 第三栏：详情 */
+.detail{background:var(--color-paper-3);container-type:inline-size}
+#det{padding:var(--space-lg) var(--space-xl) var(--space-2xl);max-width:880px}
+.dtags{display:flex;gap:var(--space-xs);align-items:center;font-size:var(--text-xs);color:var(--color-muted);margin-bottom:var(--space-sm)}
+#det h2{font-size:var(--text-xl);max-width:none;line-height:1.3;text-wrap:balance}
+.en{margin-top:var(--space-xs);font-size:var(--text-sm);color:var(--color-muted);line-height:1.5}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:var(--space-lg) 0 var(--space-xl);border:var(--rule-bar) solid var(--color-ink)}
+.facts div{padding:var(--space-sm) var(--space-md);min-width:0}
+.facts div + div{border-left:var(--rule-hair) solid var(--color-rule)}
+.facts dt{font-size:var(--text-xs);color:var(--color-muted)}
+.facts dd{margin:var(--space-3xs) 0 0;font-size:var(--text-md);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk + .blk{margin-top:var(--space-xl)}
+.bh{display:flex;align-items:center;gap:var(--space-sm);margin-bottom:var(--space-sm);flex-wrap:wrap}
+.bh h3{font-size:var(--text-md);max-width:none}
+.bh .meta{font-size:var(--text-xs);color:var(--color-muted)}
+.bh .grow{flex:1}
+.btn{display:inline-flex;align-items:center;gap:var(--space-xs);height:36px;padding:0 var(--space-md);border:var(--rule-bar) solid var(--color-ink);
+  font-size:var(--text-sm);font-weight:800;white-space:nowrap;transition:background-color var(--dur-micro) steps(1)}
+.btn.pri{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-ink)}
+.btn.pri:hover{background:var(--color-ink);border-color:var(--color-ink)}
+.btn.pri:active{background:var(--color-ink-2)}
+.btn.ok{background:var(--color-ink);border-color:var(--color-ink);color:var(--color-paper)}
+.ans{border:var(--rule-bar) solid var(--color-ink);background:var(--color-paper-3)}
+.ans .t{padding:var(--space-md) var(--space-lg);font-size:var(--text-md);line-height:1.7;white-space:pre-wrap}
+.ans .t.zh{border-top:var(--rule-hair) solid var(--color-rule);font-size:var(--text-sm);color:var(--color-ink-2)}
+.txt{font-size:var(--text-md);line-height:1.7;white-space:pre-wrap;max-width:72ch}
+.txt.zh{margin-top:var(--space-sm);font-size:var(--text-sm);color:var(--color-ink-2)}
+.txt.empty{color:var(--color-muted);font-size:var(--text-sm)}
+.says{background:var(--color-paper);padding:var(--space-md) var(--space-lg)}
+.imp{margin:0;padding:0;list-style:none;counter-reset:i}
+.imp li{counter-increment:i;display:grid;grid-template-columns:28px minmax(0,1fr);font-size:var(--text-sm);line-height:1.7;padding:var(--space-xs) 0;border-top:var(--rule-hair) solid var(--color-rule)}
+.imp li::before{content:counter(i);font-weight:800}
+.src{font-size:var(--text-xs);color:var(--color-ink-2);line-height:1.7;word-break:break-all}
+.meta-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:var(--space-2xs) var(--space-md);font-size:var(--text-xs)}
+.meta-dl dt{color:var(--color-muted)}
+.meta-dl dd{margin:0}
+
+@container (max-width:640px){
+  #det{padding:var(--space-lg)}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts div:nth-child(3){border-left:0}
+  .facts div:nth-child(n+3){border-top:var(--rule-hair) solid var(--color-rule)}
+}
+html.embed{--queue-w:408px}
+
+/* 状态：读取中（骨架）/ 空 / 出错 */
+.empty{padding:var(--space-xl) var(--space-lg);color:var(--color-muted);font-size:var(--text-sm);line-height:1.7}
+.empty.warn{color:var(--color-ink);border:var(--rule-bar) solid var(--color-accent-2);margin:var(--space-md)}
+.sk{background:var(--color-paper-2);height:14px}
+.sk.l{height:22px;width:70%}
+.skrow{display:grid;grid-template-columns:52px minmax(0,1fr);gap:var(--space-sm);align-items:center;height:var(--row-h);padding:0 var(--space-md) 0 var(--space-xs);border-bottom:var(--rule-hair) solid var(--color-rule)}
+.skrow .sk:first-child{height:20px;width:28px;justify-self:end}
+.faint{color:var(--color-muted)}
+
+.toast{position:fixed;right:var(--space-lg);bottom:var(--space-lg);z-index:var(--z-toast);background:var(--color-ink);color:var(--color-paper);padding:var(--space-xs) var(--space-md);font-size:var(--text-sm);display:none}
+
+/* 窄屏：三栏改成上下 */
+@media (max-width:60rem){
+  body{height:auto;overflow:visible}
+  .proto{height:auto;flex-wrap:wrap;gap:var(--space-2xs) var(--space-md);padding:var(--space-xs) var(--space-md)}
+  .bar{height:auto;flex-wrap:wrap;padding:var(--space-sm) var(--space-md);gap:var(--space-sm)}
+  .figs,html.embed .figs{margin-left:0;width:100%;overflow-x:auto}
+  .fig{padding:var(--space-xs) var(--space-md)}
+  .desk{display:block}
+  .pane{overflow:visible}
+  .topics{border-right:0;border-bottom:var(--rule-hair) solid var(--color-rule);display:flex;gap:var(--space-2xs);overflow-x:auto;padding:var(--space-sm)}
+  .topics h2,.tnote{display:none}
+  .trow{width:auto;flex:none;grid-template-columns:auto auto}
+  .queue{border-right:0;overflow:visible}
+  #listWrap{overflow:visible}
+  .trow2{flex-wrap:wrap}
+  #det{padding:var(--space-lg) var(--space-md)}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .facts div:nth-child(3){border-left:0}
+  .facts div:nth-child(n+3){border-top:var(--rule-hair) solid var(--color-rule)}
+}
+</style>
+</head>
+<body>
+<div class="proto">
+  <span class="tag">客服</span>
+  <span>导入时间 <b id="importedAt">…</b></span>
+  <span>页面上的数都是那一刻的快照</span>
+  <span class="grow"></span>
+  <a id="backLink" href="/">回竞品情报台</a>
+  <button class="tbtn" id="themeBtn" type="button">浅色 / 深色</button>
+</div>
+<div class="bar">
+  <h1>客服问题</h1>
+  <div class="figs" id="kpis"></div>
+</div>
+<div class="desk" id="view">
+  <nav class="pane topics" aria-label="按主题看"><div class="sk" style="margin:8px"></div><div class="sk" style="margin:16px 8px"></div><div class="sk" style="margin:16px 8px"></div></nav>
+  <section class="pane queue" aria-label="问题清单"><div class="tools"><div class="sk" style="height:32px"></div></div>
+    <div><div class="skrow"><div class="sk"></div><div><div class="sk"></div><div class="sk" style="width:50%;margin-top:8px"></div></div></div><div class="skrow"><div class="sk"></div><div><div class="sk"></div><div class="sk" style="width:50%;margin-top:8px"></div></div></div><div class="skrow"><div class="sk"></div><div><div class="sk"></div><div class="sk" style="width:50%;margin-top:8px"></div></div></div></div></section>
+  <section class="pane detail" aria-label="问题详情"><div id="det"><div class="sk l"></div><div class="sk" style="width:40%;margin-top:12px"></div></div></section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/* ───────── 基础设施：前缀探测 / 接口 / 转义 / 深浅色（同 negrev.html） ───────── */
+var m0 = location.pathname.match(/\/app\/app_[a-z0-9]+/i);
+var BASE = m0 ? m0[0].replace(/\/$/, '') + '/' : '/';
+var csrf = (document.cookie.match(/(?:^|;\s*)suda-csrf-token=([^;]+)/) || [])[1] || '';
+var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+if (EMBED) document.documentElement.classList.add('embed');
+var $ = function (s, el){ return (el || document).querySelector(s); };
+var esc = function (s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function (c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var fmtN = function (x){ return (Number(x) || 0).toLocaleString('en-US'); };
+$('#backLink').href = BASE;
+$('#themeBtn').onclick = function (){};   // 改版后只有浅色（Wayfind platform），按钮留着不显示
+function toast(t){ var el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function (){ el.style.display = 'none'; }, 3000); }
+/* 接口：只有 GET。🔴 必须带超时：fetch 自己不超时，挂住就永远转圈。失败时把服务端那句人话原样抛出来。 */
+var API_TIMEOUT = 30000;
+function call(path){
+  var ctl = new AbortController(), timer = setTimeout(function (){ ctl.abort(); }, API_TIMEOUT);
+  return fetch(BASE + path, { cache: 'no-store', credentials: 'same-origin', signal: ctl.signal, headers: { 'x-suda-csrf-token': csrf } })
+    .then(function (r){
+      clearTimeout(timer);
+      if (r.ok) return r.json();
+      return r.text().then(function (t){
+        var msg = ''; try { var j = JSON.parse(t); msg = (j && (j.message || (j.error && j.error.message))) || ''; if (Array.isArray(msg)) msg = msg.join('；'); } catch (e) { msg = String(t || '').slice(0, 120); }
+        var err = new Error(msg || ('HTTP ' + r.status)); err.status = r.status; throw err;
+      });
+    })
+    .catch(function (e){
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') throw new Error('读取超时（' + (API_TIMEOUT / 1000) + ' 秒没响应）');
+      throw e;
+    });
+}
+/* ───────── 状态 ───────── */
+var STATUS_LABEL = { published: '有答复', unanswered: '还没答复', to_review: '待复核' };
+var SOURCES = [['all', '全部'], ['salesmartly', '客服对话'], ['kb2025', '老知识库']];
+var UNKNOWN_MODEL = '未识别型号';
+var ALL = [];                 // 列表（短字段）
+var DETAIL = {};              // id → 详情（点开才拉）
+var S = { source: 'salesmartly', status: null, topic: '', model: '', text: '', open: null };
+function scoped(){ return S.source === 'all' ? ALL : ALL.filter(function (r){ return r.source === S.source; }); }
+function filtered(){
+  var t = S.text.toLowerCase();
+  return scoped().filter(function (r){
+    if (S.status && r.status !== S.status) return false;
+    if (S.topic && r.topic !== S.topic) return false;
+    if (S.model && r.model !== S.model) return false;
+    if (t && [r.questionZh, r.questionEn, r.model, r.topic, r.id].join('\n').toLowerCase().indexOf(t) < 0) return false;
+    return true;
+  });
+}
+var sumAsked = function (rs){ return rs.reduce(function (s, r){ return s + r.askedCount; }, 0); };
+function byId(id){ for (var i = 0; i < ALL.length; i++) if (ALL[i].id === id) return ALL[i]; return null; }
+
+/* ───────── 画页面：三栏（主题 / 问题队列 / 详情），数字在页头 ───────── */
+function renderAll(){
+  if (!ALL.length) {
+    $('#view').innerHTML = '<div class="empty">客服问题表里还没有数据。要先用 tools/cs-import.cjs 从飞书导入。</div>';
+    return;
+  }
+  $('#view').innerHTML =
+      '<nav class="pane topics" aria-label="按主题看"><h2>主题</h2><div id="topics"></div><div class="tnote" id="legend"></div></nav>'
+    + '<section class="pane queue" aria-label="问题清单"><div class="tools" id="filters"></div>'
+    + '<div class="qhead"><b id="qtitle">全部主题</b><span id="count"></span><span class="grow"></span><span>按被问次数</span></div>'
+    + '<div id="listWrap"></div></section>'
+    + '<section class="pane detail" aria-label="问题详情"><div id="det"></div></section>';
+  renderKpis(); renderTopics(); renderFilters(); renderList();
+}
+function renderKpis(){
+  var faq = ALL.filter(function (r){ return r.source === 'salesmartly'; });
+  var asked = sumAsked(faq);
+  var unk = faq.filter(function (r){ return r.model === UNKNOWN_MODEL; });
+  var un = ALL.filter(function (r){ return r.status === 'unanswered'; });
+  var kb = ALL.filter(function (r){ return r.source === 'kb2025'; });
+  var unkPct = asked ? Math.round(sumAsked(unk) / asked * 100) : 0;
+  $('#kpis').innerHTML =
+      '<button type="button" class="fig plate' + (S.status === 'unanswered' ? ' on' : '') + '" data-st="unanswered"><b>' + fmtN(un.length) + '</b><span>还没答复，被问 ' + fmtN(sumAsked(un)) + ' 次</span></button>'
+    + '<div class="fig"><b>' + fmtN(faq.length) + '</b><span>客服对话里的问题</span></div>'
+    + '<div class="fig"><b>' + fmtN(asked) + '</b><span>近 3 个月被问次数</span></div>'
+    + '<div class="fig"><b>' + unkPct + '<small>%</small></b><span>认不出型号（' + fmtN(unk.length) + ' 个问题）</span></div>'
+    + '<button type="button" class="fig' + (S.status === 'to_review' ? ' on' : '') + '" data-st="to_review"><b>' + fmtN(kb.length) + '</b><span>老知识库，都还没复核</span></button>';
+  Array.prototype.forEach.call(document.querySelectorAll('#kpis [data-st]'), function (b){
+    b.onclick = function (){
+      var st = b.getAttribute('data-st');
+      S.status = S.status === st ? null : st;
+      if (S.status === 'to_review') S.source = 'kb2025';
+      else if (S.status === 'unanswered') S.source = 'salesmartly';
+      S.open = null; renderKpis(); renderTopics(); renderFilters(); renderList();
+    };
+  });
+}
+function renderTopics(){
+  var by = {};
+  scoped().forEach(function (r){
+    var t = by[r.topic] || (by[r.topic] = { ok: 0, no: 0, q: 0, nq: 0 });
+    t.q += 1;
+    if (r.status === 'unanswered') { t.no += r.askedCount; t.nq += 1; } else t.ok += r.askedCount;
+  });
+  var arr = Object.keys(by).map(function (k){ return [k, by[k]]; })
+    .sort(function (a, b){ return (b[1].ok + b[1].no) - (a[1].ok + a[1].no) || b[1].q - a[1].q; });
+  /* 老知识库没有被问次数：整页都是 0 时改按问题数排、右边写问题数 */
+  var byCount = arr.every(function (x){ return x[1].ok + x[1].no === 0; });
+  var total = arr.reduce(function (s, x){ return s + (byCount ? x[1].q : x[1].ok + x[1].no); }, 0);
+  $('#legend').textContent = byCount ? '右边是问题数（老知识库没有被问次数）' : '右边是近 3 个月被问次数，黄底是还没答复的问题数';
+  $('#topics').innerHTML = '<button type="button" class="trow' + (S.topic ? '' : ' on') + '" data-t=""><span class="lab">全部主题</span><span class="n">' + fmtN(total) + '</span></button>'
+    + arr.map(function (x){
+      var k = x[0], v = x[1], tot = v.ok + v.no;
+      return '<button type="button" class="trow' + (S.topic === k ? ' on' : '') + '" data-t="' + esc(k) + '" title="' + esc(k) + '">'
+        + '<span class="lab">' + esc(k) + '</span>'
+        + '<span class="n">' + (v.nq ? '<span class="late" aria-label="还没答复 ' + v.nq + ' 个">' + v.nq + '</span>' : '') + fmtN(byCount ? v.q : tot) + '</span></button>';
+    }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#topics .trow'), function (b){
+    b.onclick = function (){ var t = b.getAttribute('data-t'); S.topic = (!t || S.topic === t) ? '' : t; S.open = null; renderTopics(); renderFilters(); renderList(); };
+  });
+}
+function renderFilters(){
+  var base = scoped();
+  var cnt = function (st){ return base.filter(function (r){ return r.status === st; }).length; };
+  var topics = {}, models = {};
+  base.forEach(function (r){ topics[r.topic] = (topics[r.topic] || 0) + 1; models[r.model] = (models[r.model] || 0) + 1; });
+  if (S.topic && !topics[S.topic]) S.topic = '';
+  if (S.model && !models[S.model]) S.model = '';
+  var mk = Object.keys(models).sort(function (a, b){ return (a === UNKNOWN_MODEL) - (b === UNKNOWN_MODEL) || models[b] - models[a]; });
+  var sts = ['published', 'unanswered', 'to_review'].filter(function (st){ return cnt(st) > 0; });
+  $('#filters').innerHTML =
+      '<div class="trow2"><div class="cells" id="srcSeg" role="group" aria-label="来源">'
+    + SOURCES.map(function (s){ return '<button type="button" data-s="' + s[0] + '" class="' + (S.source === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('')
+    + '</div><div class="cells" role="group" aria-label="状态">'
+    + sts.map(function (st){ return '<button type="button" class="' + (S.status === st ? 'on' : '') + '" data-st="' + st + '">' + STATUS_LABEL[st] + '<span class="c">' + cnt(st) + '</span></button>'; }).join('')
+    + '</div></div><div class="trow2"><select class="sel" id="fModel" aria-label="型号"><option value="">全部型号</option>'
+    + mk.map(function (k){ return '<option value="' + esc(k) + '"' + (S.model === k ? ' selected' : '') + '>' + esc(k) + '（' + models[k] + '）</option>'; }).join('')
+    + '</select><input class="inp" id="fText" type="search" aria-label="搜问题" placeholder="搜问题、型号（中英都行）" value="' + esc(S.text) + '"></div>';
+  Array.prototype.forEach.call(document.querySelectorAll('#srcSeg button'), function (b){
+    b.onclick = function (){ S.source = b.getAttribute('data-s'); S.status = null; S.open = null; renderKpis(); renderTopics(); renderFilters(); renderList(); };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#filters [data-st]'), function (b){
+    b.onclick = function (){ var st = b.getAttribute('data-st'); S.status = S.status === st ? null : st; S.open = null; renderKpis(); renderFilters(); renderList(); };
+  });
+  $('#fModel').onchange = function (e){ S.model = e.target.value; S.open = null; renderList(); };
+  var tm; $('#fText').oninput = function (e){ clearTimeout(tm); tm = setTimeout(function (){ S.text = e.target.value.trim(); S.open = null; renderList(); }, 150); };
+}
+function renderList(){
+  var rs = filtered();
+  $('#qtitle').textContent = S.topic || '全部主题';
+  $('#count').textContent = rs.length + ' 个' + (S.source !== 'kb2025' ? '，被问 ' + fmtN(sumAsked(rs)) + ' 次' : '');
+  if (!rs.length) {
+    $('#listWrap').innerHTML = '<div class="empty">没有符合条件的问题。换个来源或清掉筛选试试。</div>';
+    $('#det').innerHTML = '<div class="empty">左边选一个问题，这里看答复和客户原话。</div>';
+    return;
+  }
+  /* 右边一直有一个问题打开着：没选或选中的被筛掉了，就打开第一个 */
+  if (!S.open || !rs.some(function (r){ return r.id === S.open; })) S.open = rs[0].id;
+  $('#listWrap').innerHTML = rs.map(function (r){
+    var open = S.open === r.id;
+    return '<button type="button" class="q' + (open ? ' open' : '') + '" data-id="' + esc(r.id) + '" aria-pressed="' + open + '">'
+      + '<span class="n' + (r.askedCount ? '' : ' zero') + '">' + (r.askedCount || '—') + '</span>'
+      + '<span style="min-width:0"><span class="z" style="display:block">' + esc(r.questionZh) + '</span>'
+      + '<span class="m">'
+      + (r.status !== 'published' ? '<span class="st ' + r.status + '">' + STATUS_LABEL[r.status] + '</span>' : '')
+      + (r.cause === '产品问题' ? '<span class="st prod">产品问题</span>' : '')
+      + '<span>' + esc(r.topic) + '</span>'
+      + '<span>' + esc(r.model === UNKNOWN_MODEL ? r.category : r.model) + '</span>'
+      + '<span>' + esc(r.lastSeenOn ? r.lastSeenOn.slice(5) : '') + '</span>'
+      + '</span></span></button>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('#listWrap .q'), function (b){
+    b.onclick = function (){ var id = b.getAttribute('data-id'); if (S.open === id) return; S.open = id; renderList(); };
+  });
+  renderDetail();
+}
+/* ───────── 详情：点开才拉长文本 ───────── */
+function renderDetail(){
+  var r = byId(S.open); if (!r) return;
+  $('#det').innerHTML = detailHtml(r);
+  bindCopy();
+  loadDetail(r.id);
+}
+function loadDetail(id){
+  if (DETAIL[id]) return;
+  call('api/cs/questions/' + encodeURIComponent(id)).then(function (d){
+    DETAIL[id] = d;
+    if (S.open === id && $('#det')) { $('#det').innerHTML = detailHtml(d); bindCopy(); }
+  }).catch(function (e){
+    if (S.open === id && $('#det')) $('#det').innerHTML = '<div class="empty warn">详情没读出来：' + esc(e.message) + '。这是「没读到」，不是「没有答复」。</div>';
+  });
+}
+function txt(en, zh, emptyMsg){
+  if (!en && !zh) return '<div class="txt empty">' + emptyMsg + '</div>';
+  return (en ? '<div class="txt">' + esc(en) + '</div>' : '') + (zh ? '<div class="txt' + (en ? ' zh' : '') + '">' + esc(zh) + '</div>' : '');
+}
+function detailHtml(r){
+  var d = DETAIL[r.id];
+  var head = '<div class="dtags">'
+    + '<span class="st ' + r.status + '">' + STATUS_LABEL[r.status] + '</span>'
+    + (r.cause === '产品问题' ? '<span class="st prod">产品问题</span>' : '')
+    + '<span>' + esc(r.topic) + '</span></div>'
+    + '<h2>' + esc(r.questionZh) + '</h2>'
+    + (r.questionEn ? '<p class="en">' + esc(r.questionEn) + '</p>' : '')
+    + '<dl class="facts"><div><dt>被问</dt><dd>' + (r.askedCount ? fmtN(r.askedCount) + ' 次' : '—') + '</dd></div>'
+    + '<div><dt>型号</dt><dd>' + esc(r.model) + '</dd></div>'
+    + '<div><dt>谁答的</dt><dd>' + esc((d && d.answeredBy) || r.answeredBy || '—') + '</dd></div>'
+    + '<div><dt>最近出现</dt><dd>' + esc(r.lastSeenOn || '—') + '</dd></div></dl>';
+  if (!d) return head + '<div class="sk l"></div><div class="sk" style="margin-top:12px"></div><div class="sk" style="margin-top:12px;width:60%"></div>';
+  var noAns = d.status === 'unanswered'
+    ? '还没有可靠答复：上游只在客服真给过有效回复时才整理答复，不编。第二期会在这里交给质检答。'
+    : '没有答复内容';
+  var enNote = (!d.answerEn && d.answerZh) ? '<span class="meta">只有中文，英文待补</span>' : '';
+  var answer = (d.answerEn || d.answerZh)
+    ? '<div class="ans">' + (d.answerEn ? '<div class="t">' + esc(d.answerEn) + '</div>' : '') + (d.answerZh ? '<div class="t' + (d.answerEn ? ' zh' : '') + '">' + esc(d.answerZh) + '</div>' : '') + '</div>'
+    : '<div class="txt empty">' + noAns + '</div>';
+  var imp = (d.improvement || '').split('；').map(function (x){ return x.trim(); }).filter(Boolean);
+  return head
+    + '<div class="blk"><div class="bh"><h3>标准答复</h3>' + (d.answeredBy ? '<span class="meta">依据' + esc(d.answeredBy) + '的回复</span>' : '') + enNote + '<span class="grow"></span>'
+    + (d.answerEn ? '<button type="button" class="btn pri" data-copy="' + esc(d.id) + '"><i class="lic lic-file-text" aria-hidden="true"></i>复制英文答复</button>' : '') + '</div>'
+    + answer + '</div>'
+    + (imp.length ? '<div class="blk"><div class="bh"><h3>给产品的改进建议</h3><span class="meta">AI 从会话里归纳</span></div><ol class="imp">' + imp.map(function (x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>' : '')
+    + (d.source === 'salesmartly'
+        ? '<div class="blk"><div class="bh"><h3>客户原话</h3><span class="meta">已去掉姓名、电话、邮箱、订单号</span></div><div class="says">' + txt(d.saysEn, d.saysZh, '没有原话') + '</div></div>'
+          + '<div class="blk"><dl class="meta-dl"><dt>问题编号</dt><dd>' + esc(d.id) + '</dd><dt>SaleSmartly 会话</dt><dd class="src">' + esc(d.sessionRefs || '—') + '</dd></dl></div>'
+        : '<div class="blk"><dl class="meta-dl"><dt>问题编号</dt><dd>' + esc(d.id) + '</dd><dt>出处</dt><dd class="src">' + esc(d.sourceRef || '—') + '</dd>' + (d.issueType ? '<dt>问题类型</dt><dd>' + esc(d.issueType) + '</dd>' : '') + '</dl></div>');
+}
+function bindCopy(){
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b){
+    b.onclick = function (e){
+      e.stopPropagation();
+      var d = DETAIL[b.getAttribute('data-copy')]; if (!d || !d.answerEn) return;
+      var label = b.innerHTML;
+      var done = function (){ b.textContent = '已复制'; b.classList.add('ok'); setTimeout(function (){ b.innerHTML = label; b.classList.remove('ok'); }, 1600); };
+      var fallback = function (){
+        var t = document.createElement('textarea'); t.value = d.answerEn; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        try { if (document.execCommand('copy')) done(); else toast('复制没成功，请手动选中文字复制'); } catch (err) { toast('复制没成功，请手动选中文字复制'); }
+        t.remove();
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(d.answerEn).then(done, fallback); else fallback();
+    };
+  });
+}
+/* ISO 时间 → 本机时间「2026-11-26 15:33」 */
+function fmtTime(iso){
+  var t = iso ? new Date(iso) : null;
+  if (!t || isNaN(t.getTime())) return '—';
+  var p = function (n){ return (n < 10 ? '0' : '') + n; };
+  return t.getFullYear() + '-' + p(t.getMonth() + 1) + '-' + p(t.getDate()) + ' ' + p(t.getHours()) + ':' + p(t.getMinutes());
+}
+/* ───────── 启动 ───────── */
+call('api/cs/questions').then(function (d){
+  ALL = d.items || [];
+  $('#importedAt').textContent = fmtTime(d.importedAt);
+  renderAll();
+  if (d.truncated) toast('问题太多，列表只显示了前 ' + ALL.length + ' 个');
+}).catch(function (e){
+  $('#view').innerHTML = '<div class="empty warn">客服问题没读出来：' + esc(e.message) + '<br>这是「没读到」，不是「没有问题」。</div>';
+});
+</script>
+</body>
+</html>

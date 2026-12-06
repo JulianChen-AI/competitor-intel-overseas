@@ -1,0 +1,14 @@
+{
+  "out": "insight/cache/evidence-teeho-us.json",
+  "items": [
+    { "id": "diy_install", "zhihu": ["美国人为什么喜欢自己动手 DIY 装修"] },
+    { "id": "lockout_cost", "zhihu": ["在美国被锁在门外 叫锁匠开锁 多少钱"] },
+    { "id": "weather_ip", "global": ["smart lock outdoor IP65 rating rain cold fingerprint"] },
+    { "id": "warranty_expect", "global": ["Schlage Kwikset lifetime mechanical warranty deadbolt"] },
+    { "id": "spanish_buyers", "global": ["美国 西班牙语 家庭 比例 人口 统计"] }
+  ],
+  "zhida": {
+    "model": "zhida-thinking-1p5",
+    "prompt": "中国品牌的智能门锁（美式 deadbolt）和智能网关卖到美国亚马逊，在安装习惯（美国人自己 DIY 装）、户型大小、门直接朝外的气候环境、智能家居生态（Alexa / Google Home / Matter）、售后和质保预期这几方面，最容易踩哪些坑？请结合知乎上的讨论，每方面说明：美国买家会怎么抱怨、背后的原因、卖家该怎么改。"
+  }
+}

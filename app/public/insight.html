@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出海洞察 · 竞品情报台</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/icons.css">
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/insight-wayfind.css">
+<script src="/demo-badge.js"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <!-- 跟看板侧栏一一对应（看板侧栏是 board-config 下发的部门 + 负责人），点了回到看板对应视图 -->
+    <div class="brand"><div class="logo"><i class="lic lic-radar-2"></i></div><div><b>竞品情报台</b><small>Competitor Intel</small></div></div>
+    <div class="nav-g">出海 <span class="new">NEW</span></div>
+    <a class="nav-i on" href="/insight"><i class="lic lic-world-search"></i>出海洞察</a>
+    <a class="nav-i" href="/compare"><i class="lic lic-git-compare"></i>目标市场对比</a>
+    <div class="nav-g">运营部</div>
+    <a class="nav-i" href="/?owner=林晓"><span class="av">林</span>林晓<span class="cnt">4</span></a>
+    <a class="nav-i" href="/?owner=周明"><span class="av">周</span>周明<span class="cnt">22</span></a>
+    <a class="nav-i" href="/?owner=许然"><span class="av">许</span>许然<span class="cnt">52</span></a>
+    <a class="nav-i" href="/?owner=苏青"><span class="av">苏</span>苏青<span class="cnt">14</span></a>
+    <a class="nav-i" href="/?owner=何川"><span class="av">何</span>何川<span class="cnt">3</span></a>
+    <a class="nav-i" href="/?view=cmp"><i class="lic lic-arrows-diff"></i>产品对比</a>
+    <a class="nav-i" href="/?view=replenish"><i class="lic lic-package"></i>销量与补货</a>
+    <a class="nav-i" href="/profit"><i class="lic lic-coin"></i>单品利润测算</a>
+    <div class="nav-g">产品部</div>
+    <a class="nav-i" href="/?view=pd"><i class="lic lic-lock-square"></i>门锁产品经理</a>
+    <a class="nav-i" href="/?view=pdcmp"><i class="lic lic-arrows-diff"></i>产品对比</a>
+    <div class="nav-g">市场部</div>
+    <a class="nav-i" href="/?view=casewall"><i class="lic lic-photo-star"></i>优质案例库</a>
+    <div class="nav-g">工作流</div>
+    <a class="nav-i" href="/?view=mktrequest"><i class="lic lic-clipboard-list"></i>需求与交付</a>
+    <a class="nav-i" href="/?view=mktstudio"><i class="lic lic-brush"></i>创意工作台</a>
+    <div class="nav-g">公共</div>
+    <a class="nav-i" href="/?view=nr"><i class="lic lic-rocket"></i>新品雷达</a>
+    <a class="nav-i" href="/?view=catTrend"><i class="lic lic-chart-line"></i>类目趋势（新品榜）</a>
+    <div class="nav-g">广告</div>
+    <a class="nav-i" href="/?view=adAdvice"><i class="lic lic-target-arrow"></i>广告建议（自家 K10）</a>
+    <a class="nav-i" href="/?view=kwSerp"><i class="lic lic-search"></i>核心词搜索位</a>
+    <a class="nav-i" href="/?view=extRecon"><i class="lic lic-satellite"></i>竞品站外情报</a>
+    <div class="nav-g">客服部</div>
+    <a class="nav-i" href="/?view=cs"><i class="lic lic-headset"></i>客服问题</a>
+  </aside>
+
+  <main class="main">
+    <header class="hero" id="hero"></header>
+    <div class="wrap" id="app"><div class="card" style="padding:16px">读取中…</div></div>
+  </main>
+</div>
+
+
+<script>
+// 出海洞察：选产品 → 看 5 步怎么得出来的（可回放）→ 文化落差卡片 → 落地草稿 → 反哺知乎（答已有问题 / 存知识库 / 发文章）
+// 数据全来自 /api/insight/<id>：采集时存好的知乎搜索、知乎直答、评论库结果；页面只读，不现场调接口
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var PAL = ['#1772f6', '#7a3ff2', '#0ea5a4', '#e5484d', '#f59e0b', '#16a34a', '#db2777', '#475569'];
+  var avColor = function (s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return PAL[h % PAL.length]; };
+  var avatar = function (name) { var n = String(name || '知').replace(/^知乎用户/, '知'); return '<span class="av" style="background:' + avColor(name || '') + '">' + esc(n.slice(0, 1)) + '</span>'; };
+  var TAG = {
+    '气候': ['#3ee0ff', 'lic-snowflake'], '时差': ['#f59e0b', 'lic-clock-hour-9'], '生态': ['#1772f6', 'lic-home-signal'],
+    '生活方式': ['#c6f432', 'lic-confetti'], '隐私与合规': ['#e5484d', 'lic-shield-lock'], '人工成本': ['#f97316', 'lic-coin'],
+    '安装习惯': ['#8b5cf6', 'lic-tool'], '消费观念': ['#db2777', 'lic-hourglass'], '户型': ['#14b8a6', 'lic-home'], '语言': ['#0ea5e9', 'lic-world']
+  };
+  var ACT = [['产品', 'lic-tool'], ['Listing', 'lic-file-description'], ['主图', 'lic-photo'], ['客服', 'lic-message-chatbot']];
+  var STEPS = ['读海外评论', '查知乎（搜索 · 直答）', 'AI 对齐文化落差', '落地四件事', '反哺知乎'];
+  var ID = (new URLSearchParams(location.search).get('id') || 'k10-us').replace(/[^a-z0-9-]/g, '');
+  var D = null, replaying = false;
+
+  function md(text) {
+    return esc(text).split(/\n{2,}/).map(function (blk) {
+      if (/^-{3,}$/.test(blk.trim())) return '';
+      var h = blk.match(/^#{1,4}\s+(.*)$/); if (h) return '<h4>' + h[1] + '</h4>';
+      return '<p>' + blk.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>') + '</p>';
+    }).join('');
+  }
+  function src(S, id) {
+    var s = S[id]; if (!s) return '';
+    if (s.kind === '知乎直答') return '<a class="src zd2" href="#zd"><span class="av" style="background:var(--zd)">答</span><span class="tx"><span class="tt">知乎直答 · 综合分析</span><span class="au"><b>' + esc(s.author || 'zhida') + '</b><span>结合知乎讨论</span></span></span></a>';
+    if (s.kind === '全网') return '<a class="src web" href="' + esc(s.url) + '" target="_blank" rel="noopener" title="' + esc(s.title) + '"><span class="av" style="background:#64748b"><i class="lic lic-world"></i></span>'
+      + '<span class="tx"><span class="tt">' + esc(s.title) + '</span><span class="au"><b>全网 · ' + esc(s.type) + '</b></span></span></a>';
+    return '<a class="src" href="' + esc(s.url) + '" target="_blank" rel="noopener" title="' + esc(s.title) + '">' + avatar(s.author)
+      + '<span class="tx"><span class="tt">' + esc(s.title) + '</span><span class="au"><b>知乎 · ' + esc(s.type) + '</b><span>' + esc(s.author) + '</span>'
+      + (s.votes ? '<span>赞同 ' + s.votes + '</span>' : '') + '</span></span></a>';
+  }
+  function copyBtn(t, label) { return '<button class="copy" data-copy="' + esc(t) + '">' + (label || '复制') + '</button>'; }
+  // 接口记录的是 UTC 时间（…Z），显示成北京时间；只有日期的原样显示
+  var day = function (s) { if (!s) return ''; s = String(s); if (!/T.*Z$/.test(s)) return s.slice(0, 16).replace('T', ' '); return new Date(Date.parse(s) + 8 * 3600e3).toISOString().slice(0, 16).replace('T', ' '); };
+  var cleanUrl = function (u) { return String(u || '').split('?')[0]; };
+
+  // 整篇文章：开头 + 每个落差（原话 / 为什么 / 怎么改）+ 结尾 + 参考的知乎链接。人看过再发
+  function articleText(d) {
+    var g = d.giveBack, out = [g.article.title, '', g.articleIntro || ''];
+    d.cards.forEach(function (c, i) {
+      out.push('', (i + 1) + '. ' + c.title, '', c.mentions + '。');
+      var q = c.quotes[0]; if (q) out.push('', '美国买家原话：“' + q.en + '”', '（' + q.zh + '）');
+      out.push(''); c.why.forEach(function (w) { out.push('· ' + w.text); });
+      out.push('', '可以怎么改：'); Object.keys(c.actions).forEach(function (k) { out.push('· ' + k + '：' + c.actions[k]); });
+    });
+    if (d.categoryNote) out.push('', d.categoryNote.title, d.categoryNote.text);
+    out.push('', g.articleOutro || '');
+    var refs = Object.keys(d.sources).filter(function (k) { return d.sources[k].kind === '知乎'; }).map(function (k) { return '· ' + d.sources[k].title + ' ' + cleanUrl(d.sources[k].url); });
+    if (refs.length) out.push('', '参考的知乎回答 / 文章：', refs.join('\n'));
+    return out.join('\n');
+  }
+
+  /* ── 5 步：每一步的真实中间产物 ── */
+  function step1(d) {
+    var P = d.process.step1, tot = P.total, colors = { 5: '#16a34a', 4: '#84cc16', 3: '#f5a524', 2: '#f97316', 1: '#e5484d' };
+    var bar = '<div class="sbar">' + [5, 4, 3, 2, 1].map(function (k) { return '<i style="flex:' + (P.stars[k] || 0) + ';background:' + colors[k] + '" title="' + k + '★ ' + (P.stars[k] || 0) + ' 条"></i>'; }).join('') + '</div>'
+      + '<div class="slg">' + [5, 4, 3, 2, 1].map(function (k) { return '<span><i style="background:' + colors[k] + '"></i>' + k + '★ ' + (P.stars[k] || 0) + '</span>'; }).join('') + '</div>';
+    var max = Math.max.apply(null, P.neg.items.map(function (x) { return x.n; }).concat([1]));
+    var negBars = P.neg.items.length ? P.neg.items.map(function (x, i) { return '<div class="tb" style="--i:' + i + '"><span class="nm">' + esc(x.name) + '</span><span class="br"><i style="width:' + (x.n / max * 100) + '%"></i></span><span class="v">' + x.n + '</span></div>'; }).join('') : '<div class="p-note">差评太少，系统没有归出主题；卡片直接读原文。</div>';
+    return '<div class="p-grid">'
+      + '<div><div class="lab">星级分布 · ' + tot + ' 条评论</div>' + bar + '<div class="p-big"><b>' + P.negTotal + '</b> 条 1–3★（' + Math.round(P.negTotal / tot * 100) + '%）</div><div class="p-note">另外逐条读了录到的 ' + P.sampled + ' 条原文（每个星级最多 30 条）</div></div>'
+      + '<div><div class="lab">差评在说什么 · ' + esc(P.neg.base) + '</div>' + negBars + '</div>'
+      + '<div><div class="lab">好评在夸什么 · ' + esc(P.pos.base) + '</div><div class="pchips">' + P.pos.items.slice(0, 6).map(function (x) { return '<span>' + esc(x.name) + ' <b>' + x.n + '</b></span>'; }).join('') + '</div></div>'
+      + '</div><div class="p-foot"><i class="lic lic-message-2"></i>来源：亚马逊美国站前台公开评论（评论库）；主题按系统词表归类，这一步不经大模型。</div>';
+  }
+  function step2(d) {
+    var P = d.process.step2, k = 0;
+    var rows = P.calls.map(function (c) {
+      var cls = c.via === '知乎搜索' ? 'zh' : c.via === '全网搜索' ? 'web' : 'qa';
+      return '<div class="call" style="--i:' + (k++) + '"><span class="via ' + cls + '">' + esc(c.via) + '</span><span class="q">' + esc(c.q) + '</span><span class="n">' + (c.error ? '<em>失败</em>' : '命中 ' + c.n + ' 条') + '</span>'
+        + '<div class="hits">' + c.top.map(function (h) { return '<a href="' + esc(h.url) + '" target="_blank" rel="noopener">' + esc(h.title) + (h.votes ? '<small>赞 ' + h.votes + '</small>' : h.host ? '<small>' + esc(h.host) + '</small>' : '') + '</a>'; }).join('') + '</div></div>';
+    }).join('');
+    if (P.zhida) rows += '<div class="call" style="--i:' + (k++) + '"><span class="via zd">知乎直答</span><span class="q">' + esc(P.zhida.q) + '</span><span class="n">' + esc(P.zhida.model) + ' · 回答 ' + P.zhida.chars + ' 字</span><div class="hits"><a href="#zd">看直答全文</a></div></div>';
+    return '<div class="calls">' + rows + '</div><div class="p-foot"><i class="lic lic-brand-zhihu"></i>知乎开放平台：知乎搜索、全网搜索、知乎直答。未实名账号每天只有搜索 10 次、直答 2 次，所以每次结果都存档，页面只读存档、不现场重跑。</div>';
+  }
+  function step3(d) {
+    var P = d.process.step3, S1 = d.process.step1;
+    var flow = '<div class="p-flow"><span class="box">差评主题 ' + S1.neg.items.length + ' 个<small>' + S1.negTotal + ' 条 1–3★ + 原文 ' + S1.sampled + ' 条</small></span><i class="lic lic-plus"></i>'
+      + '<span class="box zh">知乎 / 全网命中 ' + P.hits + ' 条<small>+ 知乎直答 1 次</small></span><i class="lic lic-chevron-right"></i><span class="box out">' + d.cards.length + ' 条文化落差<small>每条：原话 · 为什么 · 怎么改</small></span></div>';
+    var rows = P.cards.map(function (c, i) {
+      var tg = TAG[c.tag] || ['#c6f432', 'lic-point'];
+      var ev = ['原话 ' + c.quotes];
+      if (c.zhihu) ev.push('知乎 ' + c.zhihu); if (c.web) ev.push('全网 ' + c.web); if (c.zhida) ev.push('直答 ✓'); if (c.own) ev.push('评论本身 ' + c.own);
+      return '<div class="mrow" style="--i:' + i + '"><span class="chip" style="background:' + tg[0] + '33;color:#0f172a"><i class="lic ' + tg[1] + '"></i>' + esc(c.tag) + '</span><span class="mt">' + esc(c.title) + '</span><span class="me">' + ev.join(' · ') + '</span></div>';
+    }).join('');
+    return flow + '<div class="mtab">' + rows + '</div><div class="p-foot"><i class="lic lic-sparkles"></i>' + esc(P.by) + '。每条「为什么」都标了出处；没有出处的写明「来自评论本身」。</div>';
+  }
+  function step4(d) {
+    var P = d.process.step4;
+    return '<div class="tiles">' + ACT.map(function (a, i) { return '<div class="tile" style="--i:' + i + '"><i class="lic ' + a[1] + '"></i><b>' + (P.per[a[0]] || 0) + '</b><span>' + a[0] + '动作</span></div>'; }).join('') + '</div>'
+      + '<div class="p-note">另外写好了：Listing 卖点 ' + P.listing + ' 条 · 主图 Brief ' + P.image + ' 份 · 客服英文话术 ' + P.cs + ' 条 → <a href="#land">看草稿</a></div>';
+  }
+  function step5(d) {
+    var g = d.giveBack, pa = g.published.filter(function (p) { return p.type === 'answer'; }).length, pc = g.published.filter(function (p) { return p.type === 'article'; }).length;
+    var row = function (k, t, s, ok) { return '<div class="g5" style="--i:' + k + '"><span class="k">' + 'abc'[k] + '</span><b>' + t + '</b><span class="s">' + s + '</span><span class="chip ' + (ok ? 'up' : 'warn') + '">' + (ok ? '已完成' : '待办') + '</span></div>'; };
+    return row(0, '回答知乎上已有的问题', g.answers.length + ' 个问题，回答草稿已写好' + (pa ? '；已发布 ' + pa + ' 个' : '；等本人发布'), pa > 0)
+      + row(1, '存进知乎直答知识库', g.kb ? '已上传《' + esc(g.kb.FileName) + '》' + (g.kbSearch ? '，检索验证能搜到' : '') : '上传接口已接好；知乎直答账号初始化知识库后上传', !!g.kb)
+      + row(2, '发一篇知乎文章', pc ? '已发布 ' + pc + ' 篇，阅读数据见下方' : '全文草稿已写好；本人发布后挂链接和阅读数据', pc > 0)
+      + '<div class="p-note"><a href="#give">去反哺知乎区</a></div>';
+  }
+  var STEP_FN = [step1, step2, step3, step4, step5];
+
+  function showStep(n, anim) {
+    $$('.rs').forEach(function (x) { x.classList.toggle('on', +x.getAttribute('data-step') === n); });
+    var pp = $('#pp');
+    pp.classList.toggle('anim', !!anim);
+    pp.innerHTML = '<div class="p-h"><span>第 ' + n + ' 步</span>' + STEPS[n - 1] + '</div>' + STEP_FN[n - 1](D);
+  }
+  function replay() {
+    if (replaying || !D) return; replaying = true;
+    $('#proc').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var rs = $$('.rs'); rs.forEach(function (x) { x.classList.remove('done', 'run', 'on'); });
+    var msg = $('#rpMsg'); msg.className = 'rp run'; msg.innerHTML = '<span class="spin"></span>回放中';
+    var i = 0;
+    (function next() {
+      if (i >= STEPS.length) {
+        replaying = false; msg.className = 'rp ok';
+        msg.innerHTML = '<i class="lic lic-circle-check"></i>回放完成 · ' + esc(D.generatedAt) + ' 的真实运行记录';
+        return;
+      }
+      var n = i + 1, el = rs[i];
+      el.classList.add('run', 'on');
+      $('#pp').innerHTML = '<div class="running"><span class="spin"></span>第 ' + n + ' 步 · ' + STEPS[i] + '…</div>';
+      setTimeout(function () {
+        el.classList.remove('run'); el.classList.add('done');
+        showStep(n, true); i++;
+        setTimeout(next, n === 2 ? 2600 : 1600);
+      }, 650);
+    })();
+  }
+
+  function render(d) {
+    D = d;
+    var S = d.sources, g = d.giveBack;
+    var authors = Object.keys(S).filter(function (k) { return S[k].kind === '知乎'; }).map(function (k) { return S[k].author; });
+    var actN = d.cards.reduce(function (n, c) { return n + Object.keys(c.actions).length; }, 0);
+    var negPct = Math.round(d.stats.negative / d.stats.reviews * 100);
+    document.title = '出海洞察 · ' + d.productShort;
+
+    var opts = (d.products || []).map(function (p) { return '<option value="' + esc(p.id) + '"' + (p.id === d.id ? ' selected' : '') + '>' + esc(p.productShort) + '（' + esc(p.kind || '') + '）</option>'; }).join('');
+    $('#hero').innerHTML =
+      '<div class="crumb"><a href="/" style="color:inherit;text-decoration:none"><i class="lic lic-radar-2"></i> 竞品情报台</a> <i class="lic lic-chevron-right"></i> 出海 <i class="lic lic-chevron-right"></i> 出海洞察</div>'
+      + '<h1>' + esc(d.productShort) + ' <span class="arrow">→</span> 美国市场' + (d.kind === '竞品镜鉴' ? '<span class="kind">竞品镜鉴</span>' : '') + '</h1>'
+      + '<p>' + esc(d.lead || '') + '</p>'
+      + '<div class="ctl"><label class="pill sel" title="切换产品"><i class="lic lic-lock-square"></i><select id="prodSel" aria-label="选择产品">' + opts + '</select><i class="lic lic-chevron-down"></i></label>'
+      + '<span class="pill" title="目前只做了美国站"><i class="lic lic-flag"></i>' + esc(d.market) + '</span>'
+      + '<button class="btn lime" id="replayBtn" title="按顺序重放 ' + esc(d.generatedAt) + ' 那次真实运行（知乎直答每天只有 2 次，现场不重跑）"><i class="lic lic-sparkles"></i>回放分析过程</button>'
+      + '<a class="btn ghost" href="#zd"><i class="lic lic-message-circle-question"></i>知乎直答怎么看</a>'
+      + '<a class="btn lime" href="/compare?id=teeho-us-vn" title="同一把锁卖美国和越南：两地首图分别该讲什么"><i class="lic lic-git-compare"></i>目标市场对比 · 美国 vs 越南</a></div>'
+      + '<div class="steps">' + STEPS.map(function (s, i) { return '<button class="step' + (i === 1 || i === 4 ? ' zh' : '') + '" data-step="' + (i + 1) + '"><i>' + (i + 1) + '</i>' + s + '</button>'; }).join('') + '</div>';
+
+    var h = '';
+    h += '<div class="kpis">'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-message-2"></i>美国买家评论</div><div class="v num">' + d.stats.reviews + '</div><div class="s"><span class="chip down"><i class="lic lic-arrow-down-right"></i>' + negPct + '%</span>其中 1–3★ ' + d.stats.negative + ' 条</div></div>'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-arrows-exchange"></i>文化落差</div><div class="v num">' + d.cards.length + '</div><div class="s">' + d.cards.map(function (c) { return esc(c.tag); }).join(' · ') + '</div></div>'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-brand-zhihu"></i>知乎依据</div><div class="v num">' + d.stats.zhihuSources + '</div><div class="s"><span class="avs">' + authors.slice(0, 5).map(avatar).join('') + '</span>条回答 / 文章 + 1 次直答</div></div>'
+      + '<div class="card kpi"><div class="l"><i class="lic lic-checklist"></i>可落地动作</div><div class="v num">' + actN + '</div><div class="s"><span class="chip up">产品 · Listing · 主图 · 客服</span></div></div>'
+      + '</div>';
+
+    // 5 步过程
+    if (d.process) {
+      h += '<div class="card proc" id="proc"><div class="proc-h"><b>怎么得出来的</b><span class="sub">每一步都是 ' + esc(d.generatedAt) + ' 那次真实运行的记录，点哪一步看哪一步</span><span class="rp" id="rpMsg"></span></div>'
+        + '<div class="rail">' + STEPS.map(function (s, i) { return '<button class="rs' + (i === 1 || i === 4 ? ' zh' : '') + '" data-step="' + (i + 1) + '"><span class="n">' + (i + 1) + '</span><span class="t">' + s + '</span></button>'; }).join('') + '</div>'
+        + '<div class="pp" id="pp"></div></div>';
+    }
+
+    if (d.zhida) {
+      var zq = (d.process && d.process.step2.zhida && d.process.step2.zhida.q) || '';
+      h += '<details class="card zd" id="zd"><summary><span class="badge">知乎直答</span><span class="q">' + esc(zq) + '</span><span class="more">展开全文 <i class="lic lic-chevron-down"></i></span></summary><div class="body">' + md(d.zhida.content) + '</div></details>';
+    }
+
+    h += '<div class="sec"><h2>文化落差</h2><small>他们说了什么 · 为什么（知乎） · 我们该怎么做</small></div>';
+    d.cards.forEach(function (c, i) {
+      var tg = TAG[c.tag] || ['#c6f432', 'lic-point'];
+      h += '<div class="card gap" style="box-shadow:inset 4px 0 0 ' + tg[0] + ',var(--shadow)">'
+        + '<div class="gap-h"><span class="no">0' + (i + 1) + '</span><span class="chip warn" style="color:#0f172a;background:' + tg[0] + '33"><i class="lic ' + tg[1] + '"></i>' + esc(c.tag) + '</span><h3>' + esc(c.title) + '</h3>'
+        + '<span class="meta"><i class="lic lic-message-report"></i>' + esc(c.mentions) + '</span></div>'
+        + '<div class="gap-b"><div><div class="lab"><i class="lic lic-quote"></i>美国买家原话</div>' + c.quotes.map(function (q) {
+          return '<div class="quote"><div class="en">“' + esc(q.en) + '”</div><div class="zh">' + esc(q.zh) + '</div><div class="m"><span class="stars">' + '★'.repeat(q.rating) + '<span style="color:#d6d9e3">' + '★'.repeat(5 - q.rating) + '</span></span>' + esc(q.date) + (q.helpful ? ' · ' + q.helpful + ' 人觉得有用' : '') + '</div></div>';
+        }).join('') + '</div>'
+        + '<div><div class="lab"><i class="lic lic-brand-zhihu"></i>为什么 · 知乎上的中文解释</div><ul class="why">' + c.why.map(function (w) {
+          return '<li><div class="t">' + esc(w.text) + '</div><div class="srcs">' + (w.refs.length ? w.refs.map(function (r) { return src(S, r); }).join('') : '<span class="src own"><i class="lic lic-message-2" style="margin:0 4px"></i><span class="au">来自评论本身</span></span>') + '</div></li>';
+        }).join('') + '</ul></div></div>'
+        + '<div class="acts">' + ACT.map(function (a) {
+          var v = c.actions[a[0]];
+          return '<div class="act' + (v ? '' : ' empty') + '"><b><i class="lic ' + a[1] + '"></i>' + a[0] + '</b>' + (v ? esc(v) : '—') + '</div>';
+        }).join('') + '</div></div>';
+    });
+    if (d.categoryNote) {
+      h += '<div class="card note"><div class="ic"><i class="lic ' + (/尺寸/.test(d.categoryNote.title) ? 'lic-ruler-measure' : 'lic-bulb') + '"></i></div><div><b>' + esc(d.categoryNote.title) + '</b><div style="color:var(--sub);margin:3px 0 6px">' + esc(d.categoryNote.text) + '</div><div class="srcs">' + d.categoryNote.refs.map(function (r) { return src(S, r); }).join('') + '</div></div></div>';
+    }
+
+    // 落地草稿
+    var o = d.outputs;
+    h += '<div class="sec" id="land"><h2>落地草稿</h2><small>' + esc(d.outputsNote || '草稿，人审过再用') + '</small></div>';
+    h += '<div class="card"><div class="tabs"><button class="tab on" data-tab="listing"><i class="lic lic-file-description"></i> Listing 卖点</button><button class="tab" data-tab="image"><i class="lic lic-photo"></i> 主图 Brief</button><button class="tab" data-tab="cs"><i class="lic lic-message-chatbot"></i> 客服话术</button></div>'
+      + '<div class="outs" data-panel="listing">' + o.listing.map(function (t) { return '<div class="out"><div class="t">' + esc(t) + '</div>' + copyBtn(t) + '</div>'; }).join('') + '</div>'
+      + '<div class="outs" data-panel="image" hidden><div class="out"><div class="t">' + esc(o.imageBrief) + '</div>' + copyBtn(o.imageBrief) + '</div><div style="padding:4px 0 8px"><a class="btn lime" href="/?view=mktstudio"><i class="lic lic-wand"></i>送去创意工作台</a></div></div>'
+      + '<div class="outs" data-panel="cs" hidden>' + o.cs.map(function (x) { return '<div class="out"><div class="t"><h5>' + esc(x.title) + '</h5>' + esc(x.en) + '</div>' + copyBtn(x.en) + '</div>'; }).join('') + '</div></div>';
+
+    // 反哺知乎：a 答已有问题 / b 存知识库 / c 发文章
+    var pubA = g.published.filter(function (p) { return p.type === 'answer'; }), pubC = g.published.filter(function (p) { return p.type === 'article'; });
+    var art = articleText(d), kb = g.kb, ks = g.kbSearch;
+    var pubRow = function (p) {
+      var s = p.stats;
+      return '<div class="pubr"><a href="' + esc(p.url) + '" target="_blank" rel="noopener"><i class="lic lic-brand-zhihu"></i>' + esc(p.title || p.url) + '</a><span class="pm">' + (p.type === 'article' ? '文章' : '回答') + ' · ' + esc(p.at || '') + '</span>'
+        + (s ? '<span class="ps">阅读 <b>' + (s.views == null ? '—' : s.views) + '</b> · 赞同 <b>' + (s.upvotes == null ? '—' : s.upvotes) + '</b> · 收藏 <b>' + (s.collects == null ? '—' : s.collects) + '</b><small>数据取于 ' + day(s.at) + '（单篇创作数据接口）</small></span>' : '<span class="ps"><small>阅读数据待取</small></span>') + '</div>';
+    };
+    h += '<div class="sec" id="give"><h2>反哺知乎</h2><small>把从评论里读到的东西还给知乎社区：答已有的问题 · 存进知识库 · 发文章</small></div><div class="gb3">';
+    h += '<div class="card gbk"><div class="gbh"><span class="k">a</span><b>回答知乎上已有的问题</b><span class="chip ' + (pubA.length ? 'up' : 'warn') + '">' + (pubA.length ? '已发布 ' + pubA.length + ' 个' : '草稿 · 待本人发布') + '</span></div>'
+      + '<div class="gbsub">问题来自知乎搜索和「问题推荐」接口；我们补的是现有回答里没有的东西 —— 美国买家的真实评论数据</div>'
+      + pubA.map(pubRow).join('')
+      + g.answers.map(function (a) {
+        return '<div class="qa"><a class="qt" href="' + esc(a.url) + '" target="_blank" rel="noopener"><i class="lic lic-brand-zhihu"></i>' + esc(a.q) + '</a>'
+          + '<div class="qm"><span class="via">' + esc(a.from) + '</span>' + esc(a.angle) + '</div>'
+          + '<details class="dr"><summary>回答草稿 · ' + a.draft.length + ' 字</summary><div class="dt">' + esc(a.draft) + '</div></details>'
+          + '<div class="qb">' + copyBtn(a.draft, '复制回答') + '<a class="btn sm" href="' + esc(a.url) + '" target="_blank" rel="noopener"><i class="lic lic-external-link"></i>去知乎回答</a></div></div>';
+      }).join('')
+      + ((g.questions || []).length ? '<div class="qx"><div class="lab">知乎上还没人问的 · 提问草稿</div>' + g.questions.map(function (q) { return '<div class="out"><div class="t">' + esc(q) + '</div>' + copyBtn(q) + '</div>'; }).join('') + '</div>' : '')
+      + '</div>';
+    h += '<div class="card gbk"><div class="gbh"><span class="k">b</span><b>存进知乎直答知识库</b><span class="chip ' + (kb ? 'up' : 'warn') + '">' + (kb ? '已上传' : '待上传') + '</span></div>'
+      + '<div class="gbsub">这份出海简报传进知乎直答知识库以后，在直答里就能被检索、被引用</div>'
+      + (kb ? '<div class="kbr"><div><span>文件</span><b>' + esc(kb.FileName) + '</b></div><div><span>知识库 ID</span><b>' + esc(kb.KnowledgeBaseID) + '</b></div><div><span>大小</span><b>' + (kb.FileSize / 1024).toFixed(1) + ' KB</b></div><div><span>上传时间</span><b>' + day(kb.uploadedAt) + '</b></div></div>'
+          + (ks ? '<div class="kbs"><div class="lab">检索验证 · 知识库检索接口</div><div class="kq">问：' + esc(ks.q) + '</div>' + (ks.items && ks.items[0] ? '<div class="ka">命中《' + esc(ks.items[0].doc) + '》：' + esc((ks.items[0].snippets || []).join(' ').slice(0, 200)) + '…</div>' : '<div class="ka">没有命中</div>') + '</div>' : '')
+        : '<div class="kbr pending"><i class="lic lic-hourglass"></i><div>上传和检索接口已经接好（知识库文件上传 API / 知识库检索 API）。知乎直答要求账号先在直答里初始化知识库，初始化后上传，结果会显示在这里。</div></div>')
+      + '</div>';
+    h += '<div class="card gbk"><div class="gbh"><span class="k">c</span><b>发一篇知乎文章</b><span class="chip ' + (pubC.length ? 'up' : 'warn') + '">' + (pubC.length ? '已发布 ' + pubC.length + ' 篇' : '待本人发布') + '</span></div>'
+      + '<div class="gbsub">整篇写好了：开头、' + d.cards.length + ' 个落差、结尾、参考链接。发布后挂上链接，阅读和赞同用「单篇创作数据」接口取</div>'
+      + pubC.map(pubRow).join('')
+      + '<div class="art"><div class="at">' + esc(g.article.title) + '</div><details class="dr"><summary>全文预览 · ' + art.length + ' 字</summary><div class="dt">' + esc(art) + '</div></details></div>'
+      + '<div class="qb">' + copyBtn(art, '复制全文') + '<a class="btn sm" href="https://zhuanlan.zhihu.com/write" target="_blank" rel="noopener"><i class="lic lic-external-link"></i>去知乎写文章</a></div></div>';
+    h += '</div>';
+
+    h += '<div class="foot">评论来自亚马逊前台公开评论（中文为机器翻译）；「为什么」来自知乎开放平台的知乎搜索、知乎直答与全网搜索，均附原文链接；汇总与建议由 AI 生成，落地前请人工核对。' + esc(d.generatedBy) + ' · ' + esc(d.generatedAt) + '</div>';
+    $('#app').innerHTML = h;
+    if (d.process) showStep(1, false);
+  }
+
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'prodSel') location.href = '/insight?id=' + encodeURIComponent(e.target.value);
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('#replayBtn')) return replay();
+    var st = e.target.closest('[data-step]');
+    if (st && D && D.process && !replaying) {
+      showStep(+st.getAttribute('data-step'), true);
+      if (st.classList.contains('step')) $('#proc').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var t = e.target.closest('.tab');
+    if (t) {
+      var box = t.closest('.card');
+      box.querySelectorAll('.tab').forEach(function (x) { x.classList.toggle('on', x === t); });
+      box.querySelectorAll('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== t.getAttribute('data-tab'); });
+      return;
+    }
+    var c = e.target.closest('.copy');
+    if (c) {
+      var txt = c.getAttribute('data-copy'), label = c.textContent;
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).catch(function () {
+        var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }).finally(function () { c.textContent = '已复制'; c.classList.add('ok'); setTimeout(function () { c.textContent = label; c.classList.remove('ok'); }, 1500); });
+    }
+  });
+
+  fetch('/api/insight/' + ID).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(render)
+    .catch(function (e) { $('#app').innerHTML = '<div class="card" style="padding:16px;color:var(--down)">读取失败：' + esc(e.message) + '</div>'; });
+})();
+</script>
+</body>
+</html>

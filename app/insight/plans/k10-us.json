@@ -1,0 +1,15 @@
+{
+  "out": "insight/cache/evidence-k10-us.json",
+  "items": [
+    { "id": "battery_cold", "zhihu": ["智能门锁 冬天 低温 电池 掉电快"], "global": ["锂电池 低温 零度以下 容量下降"] },
+    { "id": "warranty_timezone", "zhihu": ["跨境电商 美国客户 客服 时差 售后"] },
+    { "id": "wifi_ecosystem", "zhihu": ["美国 智能家居 Alexa 智能门锁 远程"] },
+    { "id": "party_passage", "zhihu": ["美国人 为什么 喜欢 在家 开派对"] },
+    { "id": "privacy_app", "zhihu": ["美国人 隐私 意识 App 用户协议 智能硬件 出海"] },
+    { "id": "door_fit", "zhihu": ["美标门锁和国标门锁有什么区别"], "global": ["美国 门锁 backset 2-3/8 2-3/4 标准"], "answersOf": ["https://www.zhihu.com/question/547552551"] }
+  ],
+  "zhida": {
+    "model": "zhida-thinking-1p5",
+    "prompt": "中国品牌的智能门锁卖到美国（亚马逊），最容易因为气候、居住习惯、生活文化和使用习惯的差异踩哪些坑？请结合知乎上的讨论，给出 5 个具体例子，每个说明：美国买家会怎么抱怨、背后的原因、卖家该怎么改。"
+  }
+}

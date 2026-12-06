@@ -1,0 +1,275 @@
+{
+ "id": "teeho-us",
+ "runAt": "2026-11-30",
+ "step1": {
+  "asin": "B09QPMVMMR",
+  "total": 595,
+  "stars": {
+   "1": 117,
+   "2": 108,
+   "3": 100,
+   "4": 110,
+   "5": 160
+  },
+  "negTotal": 325,
+  "sampled": 150,
+  "neg": {
+   "base": "1-2★ 225 条评论 · 提及 391 次",
+   "items": [
+    {
+     "name": "电池/续航",
+     "n": 81
+    },
+    {
+     "name": "指纹识别",
+     "n": 54
+    },
+    {
+     "name": "安装",
+     "n": 42
+    },
+    {
+     "name": "用着用着就不工作了",
+     "n": 32
+    },
+    {
+     "name": "退货",
+     "n": 29
+    },
+    {
+     "name": "钥匙/备用钥匙",
+     "n": 28
+    },
+    {
+     "name": "不工作",
+     "n": 27
+    },
+    {
+     "name": "更换/换件",
+     "n": 22
+    }
+   ]
+  },
+  "pos": {
+   "base": "4-5★ 270 条评论 · 提及 511 次",
+   "items": [
+    {
+     "name": "安装",
+     "n": 135
+    },
+    {
+     "name": "指纹识别",
+     "n": 76
+    },
+    {
+     "name": "密码/键盘",
+     "n": 45
+    },
+    {
+     "name": "设置与配对",
+     "n": 45
+    },
+    {
+     "name": "用着好使",
+     "n": 41
+    },
+    {
+     "name": "钥匙/备用钥匙",
+     "n": 39
+    },
+    {
+     "name": "电池/续航",
+     "n": 28
+    },
+    {
+     "name": "呆锁本体",
+     "n": 24
+    }
+   ]
+  }
+ },
+ "step2": {
+  "calls": [
+   {
+    "via": "知乎搜索",
+    "q": "美国人为什么喜欢自己动手 DIY 装修",
+    "n": 10,
+    "top": [
+     {
+      "title": "为什么老外都是自己装修房子?",
+      "type": "回答",
+      "author": "本自具足室内设计",
+      "votes": 0,
+      "url": "https://www.zhihu.com/question/647059003/answer/3437949654?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "为什么有些老外都是自己装修房子,而中国几乎没有这个现象?",
+      "type": "回答",
+      "author": "家装老王",
+      "votes": 1,
+      "url": "https://www.zhihu.com/question/66323371/answer/3539741405?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "中国中产开始自己干活了",
+      "type": "文章",
+      "author": "郭向东",
+      "votes": 5,
+      "url": "https://zhuanlan.zhihu.com/p/668719756?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "知乎搜索",
+    "q": "在美国被锁在门外 叫锁匠开锁 多少钱",
+    "n": 10,
+    "top": [
+     {
+      "title": "开了一次锁,深深感到了美国的人工费:真贵",
+      "type": "文章",
+      "author": "询价无忧",
+      "votes": 0,
+      "url": "https://zhuanlan.zhihu.com/p/961420448?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "开锁换锁很贵吗?",
+      "type": "回答",
+      "author": "地球大战",
+      "votes": 6,
+      "url": "https://www.zhihu.com/question/547986730/answer/2625648637?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "开锁换锁一般多少钱?",
+      "type": "回答",
+      "author": "顺其自然吧",
+      "votes": 0,
+      "url": "https://www.zhihu.com/question/380964818/answer/2081803025417557209?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "全网搜索",
+    "q": "smart lock outdoor IP65 rating rain cold fingerprint",
+    "n": 10,
+    "top": [
+     {
+      "title": "Commercial Outdoor Smartlock: Secure & Waterproof",
+      "url": "https://www.accio.com/plp/commercial-outdoor-smartlock",
+      "host": "accio.com"
+     },
+     {
+      "title": "Samsung Galaxy S Smart Locks: Features & Compatibility",
+      "url": "https://www.accio.com/plp/samsung_galaxys_smart_locks",
+      "host": "accio.com"
+     },
+     {
+      "title": "Moisture, madness and smart locks",
+      "url": "https://gulfnews.com/friday/friday-partner/moisture-madness-and-smart-locks-1.500383843",
+      "host": "gulfnews.com"
+     }
+    ]
+   },
+   {
+    "via": "全网搜索",
+    "q": "Schlage Kwikset lifetime mechanical warranty deadbolt",
+    "n": 10,
+    "top": [
+     {
+      "title": "Is Kwikset a good lock?",
+      "url": "https://greenyplace.com/is-kwikset-a-good-lock",
+      "host": "greenyplace.com"
+     },
+     {
+      "title": "Can I use rechargeable batteries in Schlage lock?",
+      "url": "https://greenyplace.com/can-i-use-rechargeable-batteries-in-schlage-lock",
+      "host": "greenyplace.com"
+     },
+     {
+      "title": "Which Lock Is Best for Rental Properties?",
+      "url": "https://www.openpr.com/news/3506656/which-lock-is-best-for-rental-properties",
+      "host": "openpr.com"
+     }
+    ]
+   },
+   {
+    "via": "全网搜索",
+    "q": "美国 西班牙语 家庭 比例 人口 统计",
+    "n": 10,
+    "top": [
+     {
+      "title": "美国非英语语言和本土语言 - 知乎",
+      "url": "https://zhuanlan.zhihu.com/p/2086702204707148254?utm_medium=openapi_platform&utm_source=b38f6831b176",
+      "host": "zhuanlan.zhihu.com"
+     },
+     {
+      "title": "American vs Spanish Family Households in 2026 | Zip Atlas",
+      "url": "http://zipatlas.com/us/family-structure-comparison/americans-vs-spanish-family-households.htm",
+      "host": "zipatlas.com"
+     },
+     {
+      "title": "Spanish vs Immigrants from North America Family Households in 2026 | Zip Atlas",
+      "url": "http://zipatlas.com/us/family-structure-comparison/spanish-vs-immigrants-from-north-america-family-households.htm",
+      "host": "zipatlas.com"
+     }
+    ]
+   }
+  ],
+  "zhida": {
+   "q": "中国品牌的智能门锁（美式 deadbolt）和智能网关卖到美国亚马逊，在安装习惯（美国人自己 DIY 装）、户型大小、门直接朝外的气候环境、智能家居生态（Alexa / Google Home / Matter）、售后和质保预期这几方面，最容易踩哪些坑？请结合知乎上的讨论，每方面说明：美国买家会怎么抱怨、背后的原因、卖家该怎么改。",
+   "model": "zhida-thinking-1p5",
+   "chars": 3709
+  }
+ },
+ "step3": {
+  "by": "试跑：卡片由 Claude 汇总（正式版换成接入的大模型），依据来自知乎搜索 / 知乎直答 / 全网搜索 / 评论库",
+  "hits": 50,
+  "cards": [
+   {
+    "tag": "人工成本",
+    "title": "两周就没电、也不预警，叫锁匠开门 240 美元",
+    "quotes": 2,
+    "zhihu": 3,
+    "web": 0,
+    "zhida": true,
+    "own": 1
+   },
+   {
+    "tag": "气候",
+    "title": "门直接朝外：雨一淋指纹就坏，天一冷就识别不了",
+    "quotes": 2,
+    "zhihu": 2,
+    "web": 1,
+    "zhida": true,
+    "own": 0
+   },
+   {
+    "tag": "安装习惯",
+    "title": "美国人自己装：门不正、要扩孔，自动锁就锁不严",
+    "quotes": 2,
+    "zhihu": 3,
+    "web": 0,
+    "zhida": true,
+    "own": 0
+   },
+   {
+    "tag": "消费观念",
+    "title": "用两年就坏，客服说「两年正常」：美国人觉得门锁该用十年",
+    "quotes": 2,
+    "zhihu": 0,
+    "web": 1,
+    "zhida": true,
+    "own": 0
+   }
+  ]
+ },
+ "step4": {
+  "per": {
+   "产品": 4,
+   "Listing": 4,
+   "主图": 3,
+   "客服": 4
+  },
+  "listing": 4,
+  "cs": 2,
+  "image": 1
+ }
+}

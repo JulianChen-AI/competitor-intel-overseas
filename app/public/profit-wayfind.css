@@ -1,0 +1,46 @@
+/* 单品利润测算（profit.html）的 Wayfind 层：放在 profit.css 之后，和出海洞察 / 目标市场对比同一套外观
+ * 方角、纸面、墨线；钴蓝只给选中和主按钮；第一张指标卡做墨色铭牌、琥珀字。颜色全取自 tokens.css */
+:root{--navy:var(--color-ink);--lime:var(--color-accent-2);--muted:var(--color-muted);--line:var(--color-rule);--green:var(--color-success);--red:var(--color-error);
+  font-family:ui-monospace,"SF Mono","Chivo Mono",Menlo,Consolas,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",monospace;color:var(--color-ink);background:var(--color-paper)}
+body{background:var(--color-paper);font-size:var(--text-sm)}
+*{border-radius:0 !important;box-shadow:none !important}
+:focus-visible{outline:2px solid var(--color-focus) !important;outline-offset:2px}
+
+/* 侧栏：纸面 + 2px 墨线，选中填墨 */
+.sidebar{background:var(--color-paper-2);color:var(--color-ink-2);border-right:var(--rule-bar) solid var(--color-ink)}
+.brand{color:var(--color-ink)}
+.brand small{color:var(--color-muted)}
+.brandmark{background:var(--color-ink);color:var(--color-paper)}
+.nav-caption{color:var(--color-muted);letter-spacing:0}
+nav a{color:var(--color-ink-2)}
+nav a:hover{background:var(--color-paper);color:var(--color-ink)}
+nav a.active{background:var(--color-ink);color:var(--color-paper)}
+.side-note{border-top:var(--rule-hair) solid var(--color-rule);color:var(--color-ink-2)}
+.side-note small{color:var(--color-muted)}
+.side-pill{color:var(--color-ink);border-color:var(--color-ink);background:var(--color-accent-2)}
+
+/* 页头 */
+.topbar{background:var(--color-paper);border-bottom:var(--rule-bar) solid var(--color-ink)}
+.step-nav a{border:var(--rule-bar) solid var(--color-ink) !important;background:var(--color-paper-3) !important;color:var(--color-ink) !important}
+.step-nav .step-next{background:var(--color-accent) !important;border-color:var(--color-accent) !important;color:var(--color-accent-ink) !important}
+
+/* 按钮、输入 */
+button{border:var(--rule-hair) solid var(--color-ink);background:var(--color-paper-3);color:var(--color-ink);font-weight:500}
+button:hover{background:var(--color-paper-2);border-color:var(--color-ink)}
+button.primary{background:var(--color-accent);border-color:var(--color-accent);color:var(--color-accent-ink);font-weight:800}
+button.primary:hover{background:var(--color-ink);border-color:var(--color-ink)}
+input,select{border:var(--rule-hair) solid var(--color-rule);background-color:var(--color-paper-3);color:var(--color-ink)}
+
+/* 面：方角、细线；指标三格连成一条，第一格墨色铭牌 */
+.panel,.product-bar,.metric{background:var(--color-paper-3);border:var(--rule-hair) solid var(--color-rule)}
+.metric-grid{gap:0;border:var(--rule-bar) solid var(--color-ink)}
+.metric{border:0}
+.metric + .metric{border-left:var(--rule-hair) solid var(--color-rule)}
+.metric:first-child{background:var(--color-ink);color:var(--color-paper)}
+.metric:first-child .metric-title{color:var(--color-rule)}
+.metric:first-child .metric-value{color:var(--color-accent-2)}
+.metric-value{font-weight:800;letter-spacing:-0.02em}
+.tag{background:var(--color-paper);border-color:var(--color-rule);color:var(--color-ink-2)}
+.notice{background:color-mix(in oklch,var(--color-accent-2) 30%,var(--color-paper-3));border-color:var(--color-accent-2);color:var(--color-ink)}
+.notice.success{background:color-mix(in oklch,var(--color-success) 10%,var(--color-paper-3));border-color:var(--color-success);color:var(--color-success)}
+.local-badge,.data-note{color:var(--color-muted)}

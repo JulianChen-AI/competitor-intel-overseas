@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head><script src="/demo-badge.js"></script><script src="/ui-shell.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>权限管理</title>
+<!--
+  权限管理页（竞品情报台 · 门锁 / 电工两个应用同一份页面）。
+  做什么：① 看每个业务角色里有谁 ② 把人 / 部门 / 群加进角色、移出角色（只有「管理员」能用）。
+  怎么做：一张自包含的静态页（同 board.html / replenish.html）；本应用的页面全部由 ViewModule 兜底返回 board.html，React 路由打不开，所以不走 React。
+  🔴 页面谁都能打开（它只是个壳）；真正的闸在接口：/api/role_manager/* 只有「管理员」能调，页面隐藏按钮只是体验。
+  🔴 角色标识 / 中文名 / 说明一律来自 /api/me（shared/roles.ts 是唯一出处），本页不自己写一份。
+  🔴 「企业全员」「互联网公开」是平台的特殊成员，SDK 只读 —— 只能在妙搭后台「权限」页签里改，本页只显示、不提供开关。
+  视觉：沿用补货看板 / 竞品看板的 token（深色默认 + 苹果系统色浅色两套）。
+-->
+<style>
+:root{
+  --bg0:#0b0e20; --bg1:#141838; --panel:rgba(255,255,255,.045); --panel2:rgba(255,255,255,.07);
+  --line:rgba(255,255,255,.09); --line2:rgba(255,255,255,.14);
+  --ink:#eef0fb; --sub:#a7adcf; --faint:#6f76a3;
+  --acc:#7c8cff; --accbg:rgba(124,140,255,.14);
+  --red:#ff5c72; --redbg:rgba(255,92,114,.14); --green:#37d39b; --greenbg:rgba(55,211,155,.14);
+  --amber:#fbbf24; --amberbg:rgba(251,191,36,.14);
+  --solid:#171b38; --solid2:#1e2344; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+html[data-theme="light"]{
+  --bg0:#f2f2f7; --bg1:#e9e9ef; --panel:#ffffff; --panel2:#f7f7fa; --solid:#ffffff; --solid2:#f7f7fa;
+  --line:rgba(60,60,67,.12); --line2:rgba(60,60,67,.20);
+  --ink:#1d1d1f; --sub:rgba(60,60,67,.68); --faint:rgba(60,60,67,.42);
+  --acc:#007aff; --accbg:rgba(0,122,255,.10);
+  --red:#ff3b30; --redbg:rgba(255,59,48,.10); --green:#34c759; --greenbg:rgba(52,199,89,.12);
+  --amber:#ff9500; --amberbg:rgba(255,149,0,.12);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg1)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);font-size:14.5px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;min-height:100vh;
+  background:radial-gradient(1200px 600px at 12% -8%,rgba(124,140,255,.14),transparent 60%),linear-gradient(160deg,var(--bg0),var(--bg1));background-attachment:fixed}
+button,input{font:inherit;color:inherit}
+button{background:none;border:none;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+.faint{color:var(--faint)} .sub{color:var(--sub)}
+.bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:7px 16px;background:var(--solid2);border-bottom:1px solid var(--line2);font-size:13px;color:var(--sub)}
+.bar .grow{flex:1}
+.bar a,.bar .tbtn{color:var(--ink);background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:3px 10px;font-size:13px;text-decoration:none}
+.main{max-width:1180px;margin:0 auto;padding:20px 24px 70px}
+.ph h1{font-size:23px;font-weight:700;letter-spacing:.3px}
+.ph .lede{font-size:14px;color:var(--sub);margin-top:2px;max-width:860px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.chip{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--sub);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.chip .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.chip.warn{border-color:var(--amber);color:var(--ink)} .chip.warn .dot{background:var(--amber)}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;padding:6px 12px;border-radius:9px;border:1px solid var(--line2);background:var(--panel);color:var(--ink)}
+.btn:hover{background:var(--panel2)} .btn:disabled{opacity:.5;cursor:not-allowed}
+.vtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:14px 0}
+.vtab{padding:8px 16px;color:var(--sub);font-size:15px;border-bottom:2px solid transparent;margin-bottom:-1px}
+.vtab:hover{color:var(--ink)} .vtab.on{color:var(--ink);font-weight:700;border-bottom-color:var(--acc)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.empty{padding:22px;text-align:center;color:var(--sub)}
+.banner{display:flex;gap:12px;align-items:flex-start;padding:11px 15px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);font-size:13.5px;margin-bottom:12px}
+.banner.warn{border-color:var(--amber);background:var(--amberbg)}
+.banner.bad{border-color:var(--red);background:var(--redbg)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:14px}
+.role{padding:14px 16px;display:flex;flex-direction:column;gap:9px}
+.role h3{font-size:16px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.role h3 code{font-family:var(--mono);font-size:12px;color:var(--faint);font-weight:400}
+.role h3 .qtip{margin-left:-2px}
+.vtabs .qtip{align-self:center;margin-left:4px}
+.members{display:flex;flex-wrap:wrap;gap:6px;min-height:28px}
+.m{display:inline-flex;align-items:center;gap:6px;padding:3px 6px 3px 10px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);font-size:13px}
+.m.u::before{content:"人";font-size:10.5px;color:var(--faint)} .m.d::before{content:"部门";font-size:10.5px;color:var(--faint)} .m.g::before{content:"群";font-size:10.5px;color:var(--faint)}
+.m.sp{border-color:var(--acc);background:var(--accbg);padding-right:10px}
+.m.sp.bad{border-color:var(--red);background:var(--redbg)}
+.m .x{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;color:var(--faint);font-size:14px;line-height:1}
+.m .x:hover{background:var(--redbg);color:var(--red)}
+.note{font-size:12.5px;color:var(--faint)}
+.add{position:relative}
+.add input{width:100%;background:var(--panel);border:1px solid var(--line2);border-radius:9px;padding:6px 10px;font-size:13.5px}
+.res{margin-top:6px;border:1px solid var(--line);border-radius:10px;background:var(--solid);max-height:260px;overflow:auto}
+.res .hd{padding:5px 10px;font-size:11.5px;color:var(--faint);letter-spacing:.8px;background:var(--panel2)}
+.res .it{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 10px;border-top:1px solid var(--line);font-size:13.5px}
+.res .it small{color:var(--faint);margin-left:6px}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--solid2);border:1px solid var(--line2);border-radius:10px;padding:9px 14px;font-size:13.5px;z-index:80;display:none;max-width:420px}
+.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+.tbl th,.tbl td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+.tbl th{color:var(--faint);font-size:12px;font-weight:600}
+@media (max-width:640px){.grid{grid-template-columns:1fr}.main{padding:14px}}
+  /* ===== 问号提示 qtip（2026-11-16）—— 四个自包含页面（board / negrev / replenish / roles）各一份、一字不差，改一处改四处 =====
+     说明性文字收进标题 / 标签旁的「?」，悬停、键盘聚焦或点一下才弹出；脚本见 qtip()。 */
+  .qtip{display:inline-flex;align-items:center;justify-content:center;flex:none;box-sizing:border-box;
+    width:16px;height:16px;margin-left:6px;border-radius:50%;border:1px solid var(--line2);background:transparent;
+    color:var(--faint);font-size:11px;font-weight:700;font-style:normal;line-height:1;letter-spacing:0;text-transform:none;
+    vertical-align:middle;position:relative;top:-1px;cursor:help;user-select:none;-webkit-user-select:none}
+  .qtip:hover,.qtip.on,.qtip:focus-visible{color:var(--acc);border-color:var(--acc);background:var(--accbg);outline:none}
+  .qtip[hidden]{display:none}
+  .qtipPop{position:fixed;z-index:2147483000;display:none;box-sizing:border-box;max-width:min(380px,calc(100vw - 16px));
+    padding:9px 12px;border-radius:10px;background:var(--solid2);color:var(--ink);border:1px solid var(--line2);
+    box-shadow:0 10px 30px rgba(0,0,0,.35);font-size:13px;font-weight:400;font-style:normal;line-height:1.65;letter-spacing:.1px;
+    text-align:left;text-transform:none;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none}
+  html[data-theme="light"] .qtipPop{box-shadow:0 8px 24px rgba(0,0,0,.14)}
+</style>
+<link rel="stylesheet" href="/icons.css"><link rel="stylesheet" href="/ui-type.css"><link rel="stylesheet" href="/ui-shell.css"><link rel="stylesheet" href="/ui-system.css"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/wayfind-shell.css"></head>
+<body>
+<div class="bar">
+  <span>权限管理</span>
+  <span class="grow"></span>
+  <a id="backLink" href="/">← 回竞品情报台</a>
+  <button class="tbtn" id="themeBtn">浅色 / 深色</button>
+</div>
+<div class="main">
+  <header class="ph">
+    <h1>权限管理 · <span id="appLabel">…</span><span class="qtip" tabindex="0" role="button" aria-label="说明" data-tip="谁拥有哪个角色、补货看板里谁的「名下」是谁，就在这里管。&#10;其他人打开只能看到自己的角色。">?</span></h1>
+    <p class="lede">改完<b>马上生效</b>，不用发布。只有「管理员」能改。</p>
+  </header>
+  <div class="chips" id="who"></div>
+  <div class="vtabs" id="vtabs"></div>
+  <div id="view"><div class="panel empty">读取中…</div></div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+/* ===== 问号提示 qtip（2026-11-16，主管：说明文字别堆在页面上，收进旁边的「?」）=====
+   🔴 四个自包含页面（board / negrev / replenish / roles）各有一份【一字不差】的这段脚本和 .qtip 样式，改一处要改四处。
+   用法：拼 HTML 时在标题 / 标签 / 表头文字后面接 `${qtip('说明')}`；文字为空返回空串（不出「?」）。
+   · 只认纯文本，换行写 \n（浮层按 pre-line 原样断行）；不认 HTML —— 进属性前这里自己编码。
+   · 🔴 只收【解释】：口径、来源、算法、注意事项、为什么。正在发生的状态（读取中 / 读失败 + 重试 / 空状态 /
+     「没读到 ≠ 没变化」）、会花钱或不可撤销的警告、当前数据本身的缺口提示，必须留在页面上，不许塞进问号。
+   · 全页只有一个浮层（.qtipPop，挂在 body 下、position:fixed），事件都在 document 上委托 ——
+     后渲染出来的「?」不用另外绑，innerHTML 整块重绘也不会丢。
+   · 点「?」在捕获阶段就拦下（stopPropagation + preventDefault）：它常长在可点的东西里（标签、表头、<summary>、
+     会折叠的标题），点问号不许顺手触发外面那层的动作，也不许被「点外面就关」的下拉当成点了外面。
+   · 悬停只是看一眼；点一下（手机上就是点）会钉住，再点一次、点别处或按 Esc 收起；页面一滚动就收（位置会错）。
+   · 浮层不加 CSS 过渡：初始 display:none 的元素同帧改位置时过渡会冻结位置（memory board-frontend-three-traps）。 */
+const qtip=(function(){
+  const E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  let pop=null,cur=null,pinned=false;
+  function box(){
+    if(!pop){pop=document.createElement('div');pop.className='qtipPop';pop.id='qtipPop';pop.setAttribute('role','tooltip');document.body.appendChild(pop);}
+    return pop;
+  }
+  function show(el,pin){
+    const t=el.getAttribute('data-tip')||'';
+    if(!t||el.hidden)return;
+    const p=box();
+    if(cur&&cur!==el){cur.classList.remove('on');cur.removeAttribute('aria-describedby');}
+    cur=el;pinned=!!pin;el.classList.add('on');el.setAttribute('aria-describedby','qtipPop');
+    p.textContent=t;p.style.display='block';p.style.left='0px';p.style.top='0px';
+    const r=el.getBoundingClientRect(),w=p.offsetWidth,h=p.offsetHeight,m=8;
+    const vw=document.documentElement.clientWidth,vh=document.documentElement.clientHeight;
+    let x=r.left+r.width/2-w/2;x=Math.max(m,Math.min(x,vw-w-m));
+    let y=r.top-h-8;if(y<m)y=r.bottom+8;if(y+h>vh-m)y=Math.max(m,vh-h-m);
+    p.style.left=Math.round(x)+'px';p.style.top=Math.round(y)+'px';
+  }
+  function hide(){
+    if(pop)pop.style.display='none';
+    if(cur){cur.classList.remove('on');cur.removeAttribute('aria-describedby');}
+    cur=null;pinned=false;
+  }
+  const qOf=e=>(e.target&&e.target.closest)?e.target.closest('.qtip'):null;
+  document.addEventListener('mouseover',e=>{const q=qOf(e);if(q){if(q!==cur)show(q,false);return;}if(cur&&!pinned)hide();},true);
+  document.documentElement.addEventListener('mouseleave',()=>{if(cur&&!pinned)hide();});
+  document.addEventListener('focusin',e=>{const q=qOf(e);if(q&&q!==cur)show(q,false);});
+  document.addEventListener('focusout',e=>{const q=qOf(e);if(q&&q===cur&&!pinned)hide();});
+  document.addEventListener('click',e=>{
+    const q=qOf(e);
+    if(q){e.stopPropagation();e.preventDefault();if(q===cur&&pinned)hide();else show(q,true);return;}
+    if(cur&&pinned)hide();
+  },true);
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&cur){hide();e.stopPropagation();return;}   // 只收问号、不往下传：修图窗口这类弹窗也听 Esc，别被一起关掉
+    const q=qOf(e);
+    if(q&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();if(q===cur&&pinned)hide();else show(q,true);}
+  },true);
+  window.addEventListener('scroll',()=>{if(cur)hide();},true);
+  window.addEventListener('resize',()=>{if(cur)hide();});
+  return t=>{const s=(t==null?'':String(t)).trim();
+    return s?`<span class="qtip" tabindex="0" role="button" aria-label="说明" data-tip="${E(s)}">?</span>`:'';};
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  var m0 = location.pathname.match(/\/app\/app_[a-z0-9]+/i);
+  var BASE = m0 ? m0[0].replace(/\/$/, '') + '/' : '/';
+  var csrf = (document.cookie.match(/(?:^|;\s*)suda-csrf-token=([^;]+)/) || [])[1] || '';
+  var $ = function (s, el) { return (el || document).querySelector(s); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var nm = function (o) { if (typeof o === 'string') return o; return (o && (o.zh_cn || o.en_us)) || '（没有名字）'; };
+  var back = $('#backLink'); if (back) back.href = BASE;
+  try { var t0 = localStorage.getItem('board-theme'); if (t0) document.documentElement.setAttribute('data-theme', t0); } catch (e) {}
+  $('#themeBtn').onclick = function () {
+    var el = document.documentElement, t = el.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    el.setAttribute('data-theme', t); try { localStorage.setItem('board-theme', t); } catch (e) {}
+  };
+  function toast(t) { var el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 3600); }
+
+  /* ───────── 接口 ───────── */
+  function api(method, path, body) {
+    return fetch(BASE + path, {
+      method: method, cache: 'no-store', credentials: 'same-origin',
+      headers: Object.assign({ 'x-suda-csrf-token': csrf }, body ? { 'Content-Type': 'application/json' } : {}),
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(function (r) {
+      if (r.ok) return r.text().then(function (t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } });
+      return r.text().then(function (t) {
+        var msg = '';
+        try { var j = JSON.parse(t); msg = (j && (j.message || (j.error && j.error.message))) || ''; } catch (e) { msg = String(t || '').slice(0, 160); }
+        var err = new Error(msg || ('HTTP ' + r.status)); err.status = r.status; throw err;
+      });
+    });
+  }
+
+  var S = { me: null, roles: [], tab: 'roles', busy: false, q: {}, res: {}, owners: null, ownersErr: '', oq: {}, ores: {} };
+  var ORDER = ['admin', 'operator', 'request_reviewer', 'studio_admin', 'member', 'viewer'];
+  var BASIC = ['member', 'viewer'];
+
+  /* ───────── 渲染 ───────── */
+  function label(id) { return (S.me && S.me.roleLabels && S.me.roleLabels[id]) || id; }
+  function renderWho() {
+    var me = S.me; if (!me) { $('#who').innerHTML = ''; return; }
+    var mine = me.roles.length ? me.roles.map(function (r) { return esc(label(r)); }).join('、') : '（没有任何角色）';
+    $('#who').innerHTML = '<span class="chip"><span class="dot"></span>' + esc(me.userName || me.userId) + '</span>' +
+      '<span class="chip ' + (me.roles.length ? '' : 'warn') + '"><span class="dot"></span>我的角色：' + mine + '</span>';
+  }
+  function renderTabs() {
+    var V = [['roles', '角色成员'], ['owners', '补货 · 名下绑定']];
+    // 「补货 · 名下绑定」页签的说明（原来是那一页顶上的「这是什么」横幅）：「?」放在页签按钮外面（紧跟在它后面），不嵌进 <button>
+    $('#vtabs').innerHTML = V.map(function (v) { return '<button class="vtab ' + (S.tab === v[0] ? 'on' : '') + '" data-v="' + v[0] + '">' + v[1] + '</button>'; }).join('')
+      + qtip('补货看板里，「运营」只能改自己名下的 ASIN。「名下」= 领星里这个 ASIN 的负责人姓名。这里把领星里的姓名绑定到妙搭账号；绑定只决定改哪些 ASIN，能不能改还要看他是不是「运营」角色（在「角色成员」页签里加）。');
+  }
+  function chip(kind, text, roleId, key) {
+    return '<span class="m ' + kind + '">' + esc(text) + '<button class="x" title="从这个角色里移出" data-act="rm" data-role="' + esc(roleId) + '" data-kind="' + kind + '" data-id="' + esc(key) + '">×</button></span>';
+  }
+  function roleCard(r) {
+    var id = r.bizID, rm = r.roleMembers || {}, desc = (S.me.roleDescriptions && S.me.roleDescriptions[id]) || r.description || '';
+    var sp = '';
+    var basic = BASIC.indexOf(id) >= 0;
+    if (rm.allEmployees) sp += '<span class="m sp ' + (basic ? '' : 'bad') + '" title="只能在妙搭后台「权限」页签里改">企业全员' + (basic ? '' : '　⚠️ 等于全公司都是「' + esc(label(id)) + '」') + '</span>';
+    if (rm['public']) sp += '<span class="m sp bad" title="只能在妙搭后台「权限」页签里改">互联网公开　⚠️</span>';
+    var dev = !!(rm.presetGroup && rm.presetGroup.isContainsAdmin);
+    sp += '<span class="m sp" title="应用开发者 = 在妙搭里能编辑这个应用的人">' + (dev ? '应用开发者（已包含）' : '应用开发者（未包含）') +
+      '<button class="x" style="width:auto;border-radius:6px;padding:0 6px;font-size:12px" data-act="dev" data-role="' + esc(id) + '" data-on="' + (dev ? '0' : '1') + '">' + (dev ? '移出' : '加入') + '</button></span>';
+    var us = (rm.userList || []).map(function (u) { return chip('u', nm(u.name), id, u.userID); }).join('');
+    var ds = (rm.departmentList || []).map(function (d) { return chip('d', nm(d.name), id, d.id); }).join('');
+    var gs = (rm.groupChatList || []).map(function (g) { return chip('g', nm(g.name), id, g.chatID); }).join('');
+    var total = (rm.userList || []).length + (rm.departmentList || []).length + (rm.groupChatList || []).length;
+    var res = S.res[id], q = S.q[id] || '', box = '';
+    if (res) {
+      var rr = res.result || {};
+      var part = function (title, items, kind, idf, namef, sub) {
+        if (!items || !items.length) return '';
+        return '<div class="hd">' + title + '</div>' + items.map(function (x) {
+          return '<div class="it"><span>' + esc(namef(x)) + '<small>' + esc(sub ? sub(x) : '') + '</small></span><button class="btn" data-act="add" data-role="' + esc(id) + '" data-kind="' + kind + '" data-id="' + esc(idf(x)) + '">加入</button></div>';
+        }).join('');
+      };
+      var html = part('人', (rr.userResult || {}).items, 'u', function (x) { return x.userID; }, function (x) { return nm(x.name); }, function (x) { return x.department ? nm(x.department.name) : ''; }) +
+        part('部门', (rr.departmentResult || {}).items, 'd', function (x) { return x.departmentID; }, function (x) { return nm(x.name); }) +
+        part('群', (rr.chatResult || {}).items, 'g', function (x) { return x.chatID; }, function (x) { return nm(x.name); }, function (x) { return x.userCount ? x.userCount + ' 人' : ''; });
+      box = '<div class="res">' + (html || '<div class="it faint">没搜到「' + esc(q) + '」</div>') + '</div>';
+    }
+    /* 角色说明 + 「这个角色能干什么」收进名字旁的「?」；只把「该怎么放人」的那句留在卡上（给高权限角色加人是会马上生效的事） */
+    var tipTxt = [desc], warn = '';
+    if (id === 'admin') { tipTxt.push('管理员能改所有人的权限、能改任何人名下的补货输入。'); warn = '只放真正需要的人。'; }
+    if (id === 'studio_admin') { tipTxt.push('创意工作台管理员能改预设、看全员任务。'); warn = '建议先留空或只放具体的人（2026-09-12 定：预设冻结）。'; }
+    if (id === 'request_reviewer') { tipTxt.push('需求审批员能批准 / 驳回市场部需求单。'); warn = '只放审批的人（2026-09-08 定：只有一个人能批）。'; }
+    if (id === 'operator') tipTxt.push('运营可以在补货看板里改「自己名下」的 ASIN。「名下」在「补货 · 名下绑定」里设。');
+    return '<section class="panel role"><h3>' + esc(label(id)) + qtip(tipTxt.filter(Boolean).join('\n')) + '<code>' + esc(id) + '</code><span class="note">' + total + ' 个成员</span></h3>' +
+      '<div class="members">' + sp + us + ds + gs + '</div>' + (warn ? '<div class="note">' + esc(warn) + '</div>' : '') +
+      '<div class="add"><input data-q="' + esc(id) + '" placeholder="搜人 / 部门 / 群，点「加入」" value="' + esc(q) + '" autocomplete="off">' + box + '</div></section>';
+  }
+  function renderRoles() {
+    var rs = S.roles.slice().sort(function (a, b) { var i = ORDER.indexOf(a.bizID), j = ORDER.indexOf(b.bizID); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    var h = '';
+    var risky = rs.filter(function (r) { var rm = r.roleMembers || {}; return BASIC.indexOf(r.bizID) < 0 && (rm.allEmployees || rm['public']); });
+    if (risky.length) h += '<div class="banner bad"><div><b>先看这个：</b>' + risky.map(function (r) { return '「' + esc(label(r.bizID)) + '」'; }).join('、') + '里包含了「企业全员」或「互联网公开」，等于全公司的人都有这个角色。这两项只能在妙搭后台「权限」页签里去掉。</div></div>';
+    var basics = rs.filter(function (r) { return BASIC.indexOf(r.bizID) >= 0; });
+    var noAll = basics.length && !basics.some(function (r) { return (r.roleMembers || {}).allEmployees; });
+    if (noAll) h += '<div class="banner warn"><div><b>注意：</b>「普通用户」里还没有「企业全员」。角色把门的代码上线后，没被放进任何角色的同事会打不开看板。请在妙搭后台「权限」页签把「企业全员」加进「普通用户」。</div></div>';
+    h += '<div class="grid">' + rs.map(roleCard).join('') + '</div>';
+    $('#view').innerHTML = h;
+  }
+  /* ───────── 补货 · 名下绑定：领星负责人姓名 ↔ 妙搭账号 ───────── */
+  function ownerCard(o) {
+    var q = S.oq[o.ownerName] || '', res = S.ores[o.ownerName], box = '';
+    var users = o.users.map(function (u) {
+      return '<span class="m u">' + esc(u.userName || ('账号 ' + u.userId)) + '<button class="x" title="取消绑定" data-act="orm" data-owner="' + esc(o.ownerName) + '" data-id="' + esc(u.userId) + '">×</button></span>';
+    }).join('');
+    if (res) {
+      var items = ((res.result || {}).userResult || {}).items || [];
+      box = '<div class="res">' + (items.length ? '<div class="hd">人</div>' + items.map(function (x) {
+        return '<div class="it"><span>' + esc(nm(x.name)) + '<small>' + esc(x.department ? nm(x.department.name) : '') + '</small></span><button class="btn" data-act="oadd" data-owner="' + esc(o.ownerName) + '" data-id="' + esc(x.userID) + '" data-name="' + esc(nm(x.name)) + '">绑定</button></div>';
+      }).join('') : '<div class="it faint">没搜到「' + esc(q) + '」</div>') + '</div>';
+    }
+    return '<section class="panel role"><h3>' + esc(o.ownerName) + '<span class="note">领星里的负责人姓名</span>' +
+      (o.users.length ? '' : '<span class="m sp bad" style="margin-left:6px">还没绑定账号</span>') + '</h3>' +
+      '<div class="members">' + (users || '<span class="faint">没有人绑定。他名下的 ASIN 现在只有管理员能改。</span>') + '</div>' +
+      '<div class="add"><input data-oq="' + esc(o.ownerName) + '" placeholder="搜人，点「绑定」（可以绑多个账号，比如代班的人）" value="' + esc(q) + '" autocomplete="off">' + box + '</div></section>';
+  }
+  function renderOwners() {
+    var h = '';
+    if (S.ownersErr) h += '<div class="banner bad"><div>没读到名单：' + esc(S.ownersErr) + '</div></div>';
+    else if (S.owners === null) h += '<div class="panel empty">读取中…</div>';
+    else {
+      var open = S.owners.filter(function (o) { return !o.users.length; });
+      if (open.length) h += '<div class="banner warn"><div><b>还没绑定的负责人：</b>' + open.map(function (o) { return esc(o.ownerName); }).join('、') + '。他们名下的 ASIN 现在只有管理员能改。</div></div>';
+      if (!S.owners.length) h += '<div class="panel empty">这个看板上还没有负责人（数据还没灌进来，或领星里没写负责人）。</div>';
+      h += '<div class="grid">' + S.owners.map(ownerCard).join('') + '</div>';
+    }
+    $('#view').innerHTML = h;
+  }
+  function renderNoAccess() {
+    $('#view').innerHTML = '<div class="panel empty"><div style="font-weight:700;font-size:16px">这个页面只有「管理员」能用</div><div class="faint" style="margin-top:6px">你现在的角色：' +
+      (S.me.roles.length ? esc(S.me.roles.map(label).join('、')) : '没有任何角色') + '。需要改角色成员，请联系管理员。</div></div>';
+  }
+  function render() { renderWho(); renderTabs(); if (!S.me) return; if (!S.me.isAdmin) return renderNoAccess(); if (S.tab === 'roles') renderRoles(); else renderOwners(); }
+
+  /* ───────── 动作 ───────── */
+  function loadRoles() {
+    return api('GET', 'api/role_manager/roles').then(function (rs) { S.roles = Array.isArray(rs) ? rs : []; });
+  }
+  function reload(msg) { return loadRoles().then(function () { render(); if (msg) toast(msg); }); }
+  function fail(e) { S.busy = false; toast((e && e.status === 403) ? '没有权限：只有管理员能改' : ('没成功：' + ((e && e.message) || e))); render(); }
+  function mutationOf(kind, id) {
+    if (kind === 'u') return { userList: [{ userID: String(id) }] };
+    if (kind === 'd') return { departmentList: [{ id: String(id) }] };
+    return { groupChatList: [{ chatID: String(id) }] };
+  }
+  function nameOf(roleId, kind, id) {
+    var r = S.roles.filter(function (x) { return x.bizID === roleId; })[0]; if (!r) return '';
+    var rm = r.roleMembers || {}, list = kind === 'u' ? rm.userList : kind === 'd' ? rm.departmentList : rm.groupChatList, key = kind === 'u' ? 'userID' : kind === 'd' ? 'id' : 'chatID';
+    var hit = (list || []).filter(function (x) { return String(x[key]) === String(id); })[0];
+    return hit ? nm(hit.name) : '';
+  }
+  function loadOwners() {
+    S.ownersErr = '';
+    return api('GET', 'api/replenish/owner-map').then(function (d) { S.owners = (d && d.owners) || []; })
+      .catch(function (e) { S.owners = null; S.ownersErr = (e && e.message) || String(e); });
+  }
+  function saveOwner(owner, users, msg) {
+    S.busy = true;
+    return api('PUT', 'api/replenish/owner-map', { ownerName: owner, users: users })
+      .then(function (entry) {
+        S.busy = false;
+        S.owners = S.owners.map(function (o) { return o.ownerName === owner ? entry : o; });
+        S.ores[owner] = null; S.oq[owner] = ''; render(); toast(msg);
+      }).catch(fail);
+  }
+  function ownerAct(b) {
+    var owner = b.dataset.owner, cur = (S.owners.filter(function (o) { return o.ownerName === owner; })[0] || { users: [] }).users;
+    if (b.dataset.act === 'orm') {
+      var u = cur.filter(function (x) { return String(x.userId) === String(b.dataset.id); })[0];
+      if (!window.confirm('取消「' + ((u && u.userName) || b.dataset.id) + '」和「' + owner + '」的绑定？取消后，他不能再改「' + owner + '」名下的补货输入（管理员不受影响）。')) return;
+      saveOwner(owner, cur.filter(function (x) { return String(x.userId) !== String(b.dataset.id); }), '已取消绑定');
+    } else {
+      if (cur.some(function (x) { return String(x.userId) === String(b.dataset.id); })) { toast('已经绑定过了'); return; }
+      saveOwner(owner, cur.concat([{ userId: String(b.dataset.id), userName: b.dataset.name }]), '已把「' + b.dataset.name + '」绑定到「' + owner + '」');
+    }
+  }
+  function act(e) {
+    var b = e.target.closest('[data-act]'); if (!b || S.busy) return;
+    var a = b.dataset.act, role = b.dataset.role;
+    if (a === 'orm' || a === 'oadd') return ownerAct(b);
+    if (a === 'rm') {
+      var who = nameOf(role, b.dataset.kind, b.dataset.id) || '这个成员';
+      var self = S.me && b.dataset.kind === 'u' && String(b.dataset.id) === String(S.me.userId);
+      var msg = '把「' + who + '」从「' + label(role) + '」里移出？改完马上生效。' + (self && role === 'admin' ? '\n\n⚠️ 这是你自己：移出后你就不是管理员了，可能再也进不来这个页面。' : '');
+      if (!window.confirm(msg)) return;
+      S.busy = true;
+      api('POST', 'api/role_manager/roles/' + encodeURIComponent(role) + '/members/batch_remove', { members: mutationOf(b.dataset.kind, b.dataset.id) })
+        .then(function () { S.busy = false; return reload('已移出：' + who); }).catch(fail);
+    } else if (a === 'add') {
+      S.busy = true;
+      api('POST', 'api/role_manager/roles/' + encodeURIComponent(role) + '/members', { members: mutationOf(b.dataset.kind, b.dataset.id) })
+        .then(function () { S.busy = false; S.res[role] = null; S.q[role] = ''; return reload('已加入「' + label(role) + '」'); }).catch(fail);
+    } else if (a === 'dev') {
+      var on = b.dataset.on === '1';
+      if (!on && !window.confirm('把「应用开发者」从「' + label(role) + '」里移出？')) return;
+      S.busy = true;
+      api('POST', 'api/role_manager/roles/' + encodeURIComponent(role) + (on ? '/members' : '/members/batch_remove'), { members: { isContainsAdmin: true } })
+        .then(function () { S.busy = false; return reload(on ? '已把应用开发者加入「' + label(role) + '」' : '已移出应用开发者'); }).catch(fail);
+    }
+  }
+  var timers = {};
+  function onInput(e) {
+    var oi = e.target.closest('input[data-oq]');
+    if (oi) {
+      var owner = oi.dataset.oq, oqv = oi.value.trim(); S.oq[owner] = oi.value;
+      clearTimeout(timers['o:' + owner]);
+      if (!oqv) { S.ores[owner] = null; render(); var o0 = $('input[data-oq="' + owner + '"]'); if (o0) o0.focus(); return; }
+      timers['o:' + owner] = setTimeout(function () {
+        api('POST', 'api/role_manager/search', { query: oqv, pageSize: 8, includeExternalUser: false, includeExternalGroup: false })
+          .then(function (r) {
+            if ((S.oq[owner] || '').trim() !== oqv) return;
+            S.ores[owner] = r || { result: {} }; render();
+            var o1 = $('input[data-oq="' + owner + '"]'); if (o1) { o1.focus(); var n1 = o1.value.length; o1.setSelectionRange(n1, n1); }
+          }).catch(fail);
+      }, 300);
+      return;
+    }
+    var inp = e.target.closest('input[data-q]'); if (!inp) return;
+    var role = inp.dataset.q, q = inp.value.trim(); S.q[role] = inp.value;
+    clearTimeout(timers[role]);
+    if (!q) { S.res[role] = null; render(); var i0 = $('input[data-q="' + role + '"]'); if (i0) i0.focus(); return; }
+    timers[role] = setTimeout(function () {
+      api('POST', 'api/role_manager/search', { query: q, pageSize: 8, includeExternalUser: false, includeExternalGroup: false })
+        .then(function (r) {
+          if ((S.q[role] || '').trim() !== q) return;          // 回包时输入框已经变了，丢掉旧结果
+          S.res[role] = r || { result: {} }; render();
+          var i1 = $('input[data-q="' + role + '"]'); if (i1) { i1.focus(); var n = i1.value.length; i1.setSelectionRange(n, n); }
+        }).catch(fail);
+    }, 300);
+  }
+  $('#view').addEventListener('click', act);
+  $('#view').addEventListener('input', onInput);
+  $('#vtabs').addEventListener('click', function (e) {
+    var b = e.target.closest('.vtab'); if (!b) return; S.tab = b.dataset.v; render();
+    if (S.tab === 'owners' && S.me && S.me.isAdmin && S.owners === null) loadOwners().then(render);
+  });
+
+  /* ───────── 启动 ───────── */
+  function showError(title, detail) {
+    var v = $('#view'); v.textContent = '';
+    var box = document.createElement('div'); box.className = 'panel empty';
+    var h = document.createElement('div'); h.style.fontWeight = '700'; h.textContent = title;
+    var p = document.createElement('div'); p.className = 'faint'; p.style.marginTop = '6px'; p.textContent = detail || '';
+    var b = document.createElement('button'); b.className = 'btn'; b.style.marginTop = '12px'; b.textContent = '重新读取'; b.onclick = boot;
+    box.appendChild(h); box.appendChild(p); box.appendChild(b); v.appendChild(box);
+  }
+  function boot() {
+    api('GET', 'api/me').then(function (me) {
+      S.me = me; $('#appLabel').textContent = '竞品情报台';
+      if (!me.isAdmin) { render(); return; }
+      return loadRoles().then(render);
+    }).catch(function (e) {
+      if (e && e.status === 403) showError('没有权限', '你的账号还没有被加进任何业务角色。请联系管理员把你加进「普通用户」。');
+      else showError('没读到权限信息', (e && e.message) || String(e));
+    });
+  }
+  boot();
+})();
+</script>
+</body>
+</html>

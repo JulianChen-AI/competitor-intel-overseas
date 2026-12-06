@@ -1,0 +1,340 @@
+/* 由 build-pages.mjs 生成，别手改：看板字号缩一档 + 去掉等宽字体。原因见生成脚本里的注释 */
+html.ui2{--mono:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+html.ui2 body{font-size:15.5px}
+html.ui2 .brand .logo{font-size:20px}
+html.ui2 .brand .bt{font-size:15.5px}
+html.ui2 .brand .bs{font-size:12.5px}
+html.ui2 .navlabel{font-size:12.5px}
+html.ui2 .deptHead{font-size:12.5px}
+html.ui2 .deptHead .arw{font-size:11px}
+html.ui2 .deptHead .dcnt{font-size:12px}
+html.ui2 .deptEmpty{font-size:13px}
+html.ui2 .nav .item .av{font-size:13px}
+html.ui2 .nav .item .cnt{font-size:12.5px}
+html.ui2 .side .foot{font-size:13px}
+html.ui2 .side .foot .ua{font-size:13px}
+html.ui2 .monBtn{font-size:12.5px}
+html.ui2 .pcard .ptag{font-size:11px}
+html.ui2 .monBtn .sub{font-size:11px}
+html.ui2 .topbar h1{font-size:20px}
+html.ui2 .topbar .desc{font-size:14px}
+html.ui2 .topbar .snap{font-size:13px}
+html.ui2 .topbar .ttlrow .qtip{font-size:11.5px}
+html.ui2 .qtip{font-size:11px}
+html.ui2 .qtipPop{font-size:12.5px}
+html.ui2 .pcard .pn{font-size:15.5px}
+html.ui2 .pcard .pa{font-size:13.5px}
+html.ui2 .sect-t{font-size:16.5px}
+html.ui2 .sect-t .sm{font-size:14px}
+html.ui2 img.imgbad{font-size:11.5px}
+html.ui2 .hero .hname{font-size:21.5px}
+html.ui2 .hero .hasin{font-size:23px}
+html.ui2 .hero .hmeta{font-size:15px}
+html.ui2 .badge{font-size:14px}
+html.ui2 .fhead{font-size:16.5px}
+html.ui2 .fhead .fi{font-size:19.5px}
+html.ui2 .fchg .ct{font-size:14px}
+html.ui2 .fchg .old{font-size:15.5px}
+html.ui2 .fchg .oldt,html.ui2 .fchg .newt{font-size:12.5px}
+html.ui2 .fchg .arw{font-size:16.5px}
+html.ui2 .fchg .new{font-size:20px}
+html.ui2 .fchg .delta{font-size:13.5px}
+html.ui2 .kpi .ic{font-size:18px}
+html.ui2 .kpi .kk{font-size:16.5px}
+html.ui2 .kpi .kv{font-size:24.5px}
+html.ui2 .kpi .kv small{font-size:15px}
+html.ui2 .kpi .ksub{font-size:14.5px}
+html.ui2 .kpi .trend{font-size:13px}
+html.ui2 .tl-head .th{font-size:15.5px}
+html.ui2 .tl-back{font-size:14px}
+html.ui2 .tl-arrow{font-size:16.5px}
+html.ui2 .tl-jump{font-size:13px}
+html.ui2 .tl-jump select{font-size:13px}
+html.ui2 .tl-pt .tl-lab{font-size:14px}
+html.ui2 .insight .ibody{font-size:15.5px}
+html.ui2 .charts .insight .ibody{font-size:14.5px}
+html.ui2 .chart .subhead{font-size:13.5px}
+html.ui2 .chart .subhead b{font-size:17.5px}
+html.ui2 .chart .cnum{font-size:24.5px}
+html.ui2 .chart .cnum small{font-size:14.5px}
+html.ui2 .ctip b{font-size:14px}
+html.ui2 .ctip span{font-size:12.5px}
+html.ui2 .ctip b{font-size:15.5px}
+html.ui2 .ctip span{font-size:12px}
+html.ui2 .fp .fpt{font-size:15.5px}
+html.ui2 .fp .fpt .ei{font-size:16.5px}
+html.ui2 .kv{font-size:15px}
+html.ui2 .kv .k{font-size:14px}
+html.ui2 .fp .upd{font-size:12.5px}
+html.ui2 .fp .none{font-size:13px}
+html.ui2 .foot-note{font-size:13px}
+html.ui2 .pdsh .ei{font-size:14px}
+html.ui2 .pdsh .t{font-size:15px}
+html.ui2 .pdsh .n{font-size:12.5px}
+html.ui2 .pdk{font-size:13.5px}
+html.ui2 .pdv{font-size:14px}
+html.ui2 .pdnote{font-size:14.5px}
+html.ui2 .pdhint{font-size:12.5px}
+html.ui2 .pdpn{font-size:12.5px}
+html.ui2 .pdstar{font-size:13px}
+html.ui2 .rvtab{font-size:13px}
+html.ui2 .rvtab i{font-size:12.5px}
+html.ui2 .rvmore{font-size:13px}
+html.ui2 .rvact{font-size:12.5px}
+html.ui2 .rvpanel .rvk{font-size:14px}
+html.ui2 .pdtagg .gl{font-size:13px}
+html.ui2 .pdtag{font-size:13px}
+html.ui2 .pdtagf{font-size:12.5px}
+html.ui2 .pdlg .gl{font-size:13px}
+html.ui2 .adgrp .gl{font-size:13px}
+html.ui2 .adgrp .gl .adtypenote{font-size:12.5px}
+html.ui2 .adsmall,html.ui2 .adok,html.ui2 .adshare{font-size:12px}
+html.ui2 .adnat{font-size:13px}
+html.ui2 .adtip{font-size:13px}
+html.ui2 .adrow{font-size:13px}
+html.ui2 .admore summary{font-size:12.5px}
+html.ui2 .ctbanner{font-size:13.5px}
+html.ui2 .ctmark{font-size:13px}
+html.ui2 .ctscope summary{font-size:13px}
+html.ui2 .ctfaint{font-size:12.5px}
+html.ui2 .ctnote{font-size:12.5px}
+html.ui2 .ctname{font-size:13px}
+html.ui2 .ctval{font-size:20px}
+html.ui2 .ctplain{font-size:13px}
+html.ui2 .cttip{font-size:12.5px}
+html.ui2 .ctbrands{font-size:12.5px}
+html.ui2 .rplbar{font-size:12px}
+html.ui2 .kwtitle{font-size:13px}
+html.ui2 .kwmono{font-size:12px}
+html.ui2 .kwchip{font-size:13px}
+html.ui2 .kwown-line{font-size:13px}
+html.ui2 .kwgaps{font-size:12.5px}
+html.ui2 .fsearch input{font-size:14px}
+html.ui2 .fsearch .ic{font-size:13px}
+html.ui2 .fsearch .clr{font-size:14px}
+html.ui2 .ftag{font-size:14px}
+html.ui2 .ftag .c{font-size:12.5px}
+html.ui2 .fnote{font-size:13px}
+html.ui2 .frow .fk{font-size:13.5px}
+html.ui2 .frow input[type=number]{font-size:13.5px}
+html.ui2 .frow .sep{font-size:13px}
+html.ui2 .frow .fh{font-size:12.5px}
+html.ui2 .fchk{font-size:13px}
+html.ui2 .fempty{font-size:14px}
+html.ui2 .nrtechlab{font-size:13px}
+html.ui2 .nrtab .c{font-size:12.5px}
+html.ui2 .nrgo{font-size:12.5px}
+html.ui2 .pdrevi .h{font-size:12.5px}
+html.ui2 .pdrevi .ti{font-size:13.5px}
+html.ui2 .pdrevi .rvcp{font-size:12px}
+html.ui2 .pdrevf>details>summary{font-size:12.5px}
+html.ui2 .blbar{font-size:12.5px}
+html.ui2 .blbar .rvcp{font-size:12px}
+html.ui2 .blentog{font-size:12.5px}
+html.ui2 .cmpml{font-size:13.5px}
+html.ui2 .timeline.sm .tl-head .th{font-size:14px}
+html.ui2 .timeline.sm .tl-arrow{font-size:13px}
+html.ui2 .timeline.sm .tl-lab{font-size:12px}
+html.ui2 .pdcsec{font-size:13.5px}
+html.ui2 .pdrevi .bd{font-size:13px}
+html.ui2 .pdrevi .zh{font-size:13.5px}
+html.ui2 .pdrevi .kw span{font-size:12px}
+html.ui2 .pdrevi .en{font-size:13px}
+html.ui2 .pdhero .nm{font-size:16px}
+html.ui2 .pdhero .sub{font-size:13px}
+html.ui2 .pdkpi .k{font-size:13px}
+html.ui2 .pdkpi .k b{font-size:14.5px}
+html.ui2 .pdown{font-size:12.5px}
+html.ui2 .themeBtn{font-size:15.5px}
+html.ui2 .nrtitle{font-size:14.5px}
+html.ui2 .nrmeta{font-size:12.5px}
+html.ui2 .nrrank .rk{font-size:19px}
+html.ui2 .nrrank .arw{font-size:13px}
+html.ui2 .nrfoot{font-size:13px}
+html.ui2 .nrtab{font-size:14px}
+html.ui2 .nrtag{font-size:12.5px}
+html.ui2 .nrtable{font-size:14px}
+html.ui2 .nrtable th{font-size:13px}
+html.ui2 .nrTitleCell a{font-size:14px}
+html.ui2 .nrEmpty{font-size:14.5px}
+html.ui2 .dvhead .dvt{font-size:14.5px}
+html.ui2 .dvhead .dvhint{font-size:13px}
+html.ui2 .dvbtn{font-size:14px}
+html.ui2 .dvempty{font-size:14px}
+html.ui2 .dvfoot{font-size:13px}
+html.ui2 .dvli{font-size:13px}
+html.ui2 .dvrow{font-size:13.5px}
+html.ui2 .locbar .lk{font-size:13px}
+html.ui2 .locchip{font-size:13px}
+html.ui2 .lochit .ha{font-size:13px}
+html.ui2 .lochit .hn{font-size:13px}
+html.ui2 .locmiss{font-size:13px}
+html.ui2 .cmplab{font-size:13px}
+html.ui2 .chip{font-size:14px}
+html.ui2 .stu-hd h4{font-size:14px}
+html.ui2 .stu-hd .sp{font-size:12.5px}
+html.ui2 .stu-row{font-size:12.5px}
+html.ui2 .stu-note{font-size:11.5px}
+html.ui2 .stu-fold>summary{font-size:12.5px}
+html.ui2 .stu-body{font-size:12.5px}
+html.ui2 .stu-ask{font-size:12.5px}
+html.ui2 .stu-meta{font-size:11.5px}
+html.ui2 .stu-in{font-size:14px}
+html.ui2 .stu-btn{font-size:13px}
+html.ui2 .stu-lbl{font-size:11.5px}
+html.ui2 .stu-aspect{font-size:12.5px}
+html.ui2 .stu-modetag{font-size:11.5px}
+html.ui2 .stu-empty{font-size:12.5px}
+html.ui2 #stuModeBar button{font-size:12.5px}
+html.ui2 .stuc-tab a{font-size:11.5px}
+html.ui2 .stuc-th .on{font-size:11px}
+html.ui2 .stuc-th .lb{font-size:11px}
+html.ui2 .stuc-hd{font-size:11px}
+html.ui2 .stuc-hd a{font-size:12.5px}
+html.ui2 .stuc-ft{font-size:11px}
+html.ui2 .stuc-num{font-size:11px}
+html.ui2 .stuc-tools button{font-size:11.5px}
+html.ui2 .stuc-empty{font-size:12.5px}
+html.ui2 .stuc-chip{font-size:11.5px}
+html.ui2 .stuc-chip select{font-size:11px}
+html.ui2 .sted-hd b{font-size:14px}
+html.ui2 .sted-hd .nm{font-size:11.5px}
+html.ui2 .sted-hd .x{font-size:19px}
+html.ui2 .sted-load{font-size:12.5px}
+html.ui2 .sted-sec h5{font-size:11.5px}
+html.ui2 .sted-row{font-size:11.5px}
+html.ui2 .sted-chip{font-size:11.5px}
+html.ui2 .sted-num{font-size:12.5px}
+html.ui2 .cmpsearch{font-size:14px}
+html.ui2 .cmpcount{font-size:13px}
+html.ui2 .switch{font-size:14px}
+html.ui2 .cmptbl{font-size:14.5px}
+html.ui2 .rzreset{font-size:13px}
+html.ui2 .cmptbl .lblcol{font-size:14px}
+html.ui2 .cmptbl tr.sec td{font-size:13px}
+html.ui2 .cmphead .pn2{font-size:14px}
+html.ui2 .cmphead .pa2{font-size:12px}
+html.ui2 .cmphead .rm{font-size:12.5px}
+html.ui2 .basetag{font-size:11.5px}
+html.ui2 .cmpval{font-size:15.5px}
+html.ui2 .cmpval .sub2{font-size:13px}
+html.ui2 .cmpd{font-size:12.5px}
+html.ui2 .cmptip .r{font-size:13.5px}
+html.ui2 .cmpleg{font-size:13.5px}
+html.ui2 .cmpempty{font-size:14.5px}
+html.ui2 .ddbtn{font-size:14px}
+html.ui2 .ddbtn .cae{font-size:12.5px}
+html.ui2 .ownbtn{font-size:13.5px}
+html.ui2 .ownbtn .c{font-size:12.5px}
+html.ui2 .ddsearch{font-size:14px}
+html.ui2 .dditem .nm{font-size:14px}
+html.ui2 .dditem .nm small{font-size:12px}
+html.ui2 .ddempty{font-size:13px}
+html.ui2 .benflag{font-size:11.5px}
+html.ui2 .cmphead .colact{font-size:12.5px}
+html.ui2 .mr-note{font-size:13px}
+html.ui2 .mr-bnd{font-size:12.5px}
+html.ui2 .mr-head .t{font-size:14px}
+html.ui2 .mr-btn{font-size:13px}
+html.ui2 .mr-btn.sm{font-size:13px}
+html.ui2 .mr-backlog{font-size:13px}
+html.ui2 .mr-form label{font-size:12.5px}
+html.ui2 .mr-form input,html.ui2 .mr-form textarea{font-size:13.5px}
+html.ui2 .mr-form .hint{font-size:12px}
+html.ui2 .mr-form .mr-tbl th{font-size:12.5px}
+html.ui2 .mr-form .mr-tbl td.what{font-size:13.5px}
+html.ui2 .mr-row .st{font-size:12px}
+html.ui2 .mr-row .ti{font-size:13.5px}
+html.ui2 .mr-row .meta{font-size:12px}
+html.ui2 .mr-row .pkg{font-size:12px}
+html.ui2 .mr-row .late{font-size:12px}
+html.ui2 .mr-body{font-size:13px}
+html.ui2 .mr-kv{font-size:12.5px}
+html.ui2 .mr-pkg .txt{font-size:13px}
+html.ui2 .mr-pkg .txt small{font-size:12px}
+html.ui2 .mr-empty{font-size:13px}
+html.ui2 .mr-fail{font-size:13px}
+html.ui2 .mr-toast{font-size:13px}
+html.ui2 .mc-section .mc-muted{font-size:12.5px}
+html.ui2 .mc-stage{font-size:12.5px}
+html.ui2 .mc-section pre{font-size:11.5px}
+html.ui2 .mc-editor textarea{font-size:11.5px}
+html.ui2 .mc-editor label,html.ui2 .mc-review label{font-size:12.5px}
+html.ui2 .mc-picture .mc-image-error{font-size:12.5px}
+html.ui2 .cwm-i .cap{font-size:11.5px}
+html.ui2 .cwm-i .ph{font-size:11.5px}
+html.ui2 .pz-miss{font-size:13px}
+html.ui2 .pz-back{font-size:16.5px}
+html.ui2 .pz-nav{font-size:23px}
+html.ui2 .pz-count{font-size:11.5px}
+html.ui2 .pz-info{font-size:13px}
+html.ui2 .pz-tt{font-size:16.5px}
+html.ui2 .pz-tag{font-size:11.5px}
+html.ui2 .pz-id{font-size:12px}
+html.ui2 .pz-lbl{font-size:11.5px}
+html.ui2 .pz-meta .dim{font-size:12px}
+html.ui2 .pz-chip{font-size:12px}
+html.ui2 .pz-en{font-size:12px}
+html.ui2 .pz-note{font-size:12.5px}
+html.ui2 .pz-warn{font-size:12px}
+html.ui2 .pz-find .eb{font-size:11.5px}
+html.ui2 .pz-find .ttl{font-size:13px}
+html.ui2 .cwx-ev .r{font-size:12.5px}
+html.ui2 .cwx-ev .r .k{font-size:11.5px}
+html.ui2 .pcard .pa{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .hero .hasin{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .hero .hmeta .mono{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .fchg .oldt,html.ui2 .fchg .newt{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .tl-pt .tl-lab{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .ctip b{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .ctip span{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .kwmono{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .nrmeta .mono{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .dvli .v{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .dvli .p{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .dvrow .dvval{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .lochit .ha{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .cmphead .pa2{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .cmpval.mono{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .cmptip .r b{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .dditem .nm small{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .mc-editor textarea{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .pz-meta .dim{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .pz-en{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .num{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .ptab .n{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .ptab .rd{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .wk .when{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .fchip b{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .nm2{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .dt{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .qty b{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .fcc{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .runtxt{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .kv dd{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .fml b{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .fcc .mi{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .setp input.bx{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .modal input.wi{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .modal .dnin.d{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .modal .dnin.q{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .opt .as{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .opt .cnt{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .kpi .v{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .chartbox .axis{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .rk .n{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .trow .n{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .fchip .c{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 td.n{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 td.d{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .src{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+html.ui2 .role h3 code{font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+@media(max-width:820px){
+html.ui2 .topbar h1{font-size:18px}
+}
+@media(max-width:560px){
+html.ui2 .hero .hname{font-size:19.5px}
+html.ui2 .hero .hasin{font-size:20px}
+html.ui2 .nav .item{font-size:14.5px}
+}

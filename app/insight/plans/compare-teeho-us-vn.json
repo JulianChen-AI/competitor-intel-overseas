@@ -1,0 +1,10 @@
+{
+  "out": "insight/cache/evidence-compare-teeho-us-vn.json",
+  "items": [
+    { "id": "door-fit", "zhihu": ["如何判断自己家的门能不能装智能锁", "旧门换智能锁 门厚 开孔 注意什么"], "global": ["khóa vân tay cửa nhôm kính tư vấn", "smart deadbolt fit existing door backset thickness reddit"] },
+    { "id": "renter", "zhihu": ["租房能不能装智能门锁 不改动房东的门"], "global": ["smart lock renter keep original key landlord apartment reddit", "khóa thông minh căn hộ chung cư thuê nhà"] },
+    { "id": "vn-market", "zhihu": ["越南 智能门锁 市场", "越南 房子 铝合金门 玻璃门"], "global": ["otofun khóa vân tay", "khóa vân tay chống nước mưa nắng cửa ngoài trời Việt Nam"] },
+    { "id": "us-diy", "zhihu": ["美国人 自己换门锁 deadbolt"], "global": ["Kwikset key keep physical key smart lock backup reddit"] }
+  ],
+  "zhida": { "model": "zhida-thinking-1p5", "prompt": "我们是中国智能门锁卖家，同一款指纹 deadbolt（单锁舌、外侧键盘+指纹+钥匙）要同时卖美国和越南。请结合知乎上的讨论回答：越南城市家庭常见的入户门和阳台门是什么类型（铝框玻璃门、木门、铁门、卷帘门等）？越南买家选智能门锁时最常问哪些适配和安装问题？和美国买家（独栋/公寓、自己DIY安装、deadbolt 标准开孔）相比，两地首图应该分别先回答什么？请列出知乎上的出处链接。" }
+}

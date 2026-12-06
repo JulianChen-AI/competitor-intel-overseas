@@ -1,0 +1,12 @@
+{
+  "out": "insight/cache/evidence-g2-us.json",
+  "items": [
+    { "id": "ecosystem", "zhihu": ["Matter 协议 智能家居 出海 美国 Alexa Google Home"] },
+    { "id": "house_size", "zhihu": ["美国 房子 大 WiFi 信号 覆盖不到 mesh 路由器"] },
+    { "id": "compat_claims", "global": ["Amazon returns policy item not as described compatibility smart home"] }
+  ],
+  "zhida": {
+    "model": "zhida-thinking-1p5",
+    "prompt": "中国品牌的智能门锁（美式 deadbolt）和智能网关卖到美国亚马逊，在安装习惯（美国人自己 DIY 装）、户型大小、门直接朝外的气候环境、智能家居生态（Alexa / Google Home / Matter）、售后和质保预期这几方面，最容易踩哪些坑？请结合知乎上的讨论，每方面说明：美国买家会怎么抱怨、背后的原因、卖家该怎么改。"
+  }
+}

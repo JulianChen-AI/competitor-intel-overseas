@@ -1,0 +1,219 @@
+{
+ "id": "g2-us",
+ "runAt": "2026-11-30",
+ "step1": {
+  "asin": "B0VSTZGL98",
+  "total": 63,
+  "stars": {
+   "1": 10,
+   "2": 3,
+   "3": 6,
+   "4": 11,
+   "5": 33
+  },
+  "negTotal": 19,
+  "sampled": 60,
+  "neg": {
+   "base": "1-2★ 13 条评论 · 提及 17 次",
+   "items": [
+    {
+     "name": "App / 手机端",
+     "n": 4
+    },
+    {
+     "name": "连接/断连",
+     "n": 4
+    },
+    {
+     "name": "不工作",
+     "n": 3
+    },
+    {
+     "name": "兼容性",
+     "n": 3
+    },
+    {
+     "name": "网关",
+     "n": 3
+    }
+   ]
+  },
+  "pos": {
+   "base": "4-5★ 44 条评论 · 提及 135 次",
+   "items": [
+    {
+     "name": "网关",
+     "n": 17
+    },
+    {
+     "name": "App / 手机端",
+     "n": 16
+    },
+    {
+     "name": "智能功能",
+     "n": 14
+    },
+    {
+     "name": "涂鸦生态",
+     "n": 14
+    },
+    {
+     "name": "Wi-Fi",
+     "n": 12
+    },
+    {
+     "name": "蓝牙",
+     "n": 11
+    },
+    {
+     "name": "控制方式",
+     "n": 11
+    },
+    {
+     "name": "用着好使",
+     "n": 9
+    }
+   ]
+  }
+ },
+ "step2": {
+  "calls": [
+   {
+    "via": "知乎搜索",
+    "q": "Matter 协议 智能家居 出海 美国 Alexa Google Home",
+    "n": 10,
+    "top": [
+     {
+      "title": "“声控扬声器”要退场了,智能音箱的新战场—瑞昱RTL8730E“懂交互、重听感”的家庭大脑",
+      "type": "文章",
+      "author": "瑞昱 Ameba AIoT",
+      "votes": 0,
+      "url": "https://zhuanlan.zhihu.com/p/2093753399351195538?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "Matter协议成智能家居出海“新基建”,你的家居设备支持Matter了吗?",
+      "type": "文章",
+      "author": "华普微HOPERF",
+      "votes": 1,
+      "url": "https://zhuanlan.zhihu.com/p/2080235421116658272?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "当Matter遇上KNX,智能家居协议何去何从?",
+      "type": "文章",
+      "author": "小枣君",
+      "votes": 3,
+      "url": "https://zhuanlan.zhihu.com/p/2105590357631164799?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "知乎搜索",
+    "q": "美国 房子 大 WiFi 信号 覆盖不到 mesh 路由器",
+    "n": 10,
+    "top": [
+     {
+      "title": "房间里wifi信号差怎么办?",
+      "type": "回答",
+      "author": "lg lin",
+      "votes": 0,
+      "url": "https://www.zhihu.com/question/382014457/answer/1617525942?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "有没有能解决房间WiFi信号差的办法?",
+      "type": "回答",
+      "author": "顺其自然",
+      "votes": 0,
+      "url": "https://www.zhihu.com/question/437212888/answer/2110378438783660034?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     },
+     {
+      "title": "MeshWi-Fi 系统真的比传统路由器更适合大户型吗?",
+      "type": "回答",
+      "author": "艾小白",
+      "votes": 0,
+      "url": "https://www.zhihu.com/question/2074452705288906169/answer/2074650222177818262?utm_medium=openapi_platform&utm_source=b38f6831b176"
+     }
+    ]
+   },
+   {
+    "via": "全网搜索",
+    "q": "Amazon returns policy item not as described compatibility smart home",
+    "n": 10,
+    "top": [
+     {
+      "title": "What Is Amazon's Return Policy? A Complete Guide for Sellers - Seller Sprite",
+      "url": "https://m.sellersprite.com/en/blog/what-is-amazon's-return-policy",
+      "host": "m.sellersprite.com"
+     },
+     {
+      "title": "Best Smart Home Devices",
+      "url": "https://bestreviews.com/electronics/smart-home/best-smart-home-devices?utm_source=search&utm_term=smart+home",
+      "host": "bestreviews.com"
+     },
+     {
+      "title": "亚马逊卖家售后的退货款如何处理 售后攻略-抖媒推",
+      "url": "https://www.3835.com/news/28918.html",
+      "host": "3835.com"
+     }
+    ]
+   }
+  ],
+  "zhida": {
+   "q": "中国品牌的智能门锁（美式 deadbolt）和智能网关卖到美国亚马逊，在安装习惯（美国人自己 DIY 装）、户型大小、门直接朝外的气候环境、智能家居生态（Alexa / Google Home / Matter）、售后和质保预期这几方面，最容易踩哪些坑？请结合知乎上的讨论，每方面说明：美国买家会怎么抱怨、背后的原因、卖家该怎么改。",
+   "model": "zhida-thinking-1p5",
+   "chars": 3709
+  }
+ },
+ "step3": {
+  "by": "试跑：卡片由 Claude 汇总（正式版换成接入的大模型），依据来自知乎搜索 / 知乎直答 / 全网搜索 / 评论库",
+  "hits": 30,
+  "cards": [
+   {
+    "tag": "生态",
+    "title": "美国人要的是 Alexa / Google 直接管，不想再装一个 App",
+    "quotes": 2,
+    "zhihu": 4,
+    "web": 1,
+    "zhida": false,
+    "own": 1
+   },
+   {
+    "tag": "消费观念",
+    "title": "描述里写「兼容 TT Lock」，买家照字面理解，连不上就退",
+    "quotes": 2,
+    "zhihu": 0,
+    "web": 3,
+    "zhida": false,
+    "own": 1
+   },
+   {
+    "tag": "户型",
+    "title": "房子大：网关插在客厅，蓝牙够不到前门",
+    "quotes": 2,
+    "zhihu": 2,
+    "web": 0,
+    "zhida": true,
+    "own": 1
+   },
+   {
+    "tag": "语言",
+    "title": "19 条差评里 4 条是西班牙语和法语",
+    "quotes": 2,
+    "zhihu": 1,
+    "web": 1,
+    "zhida": false,
+    "own": 1
+   }
+  ]
+ },
+ "step4": {
+  "per": {
+   "产品": 4,
+   "Listing": 4,
+   "主图": 3,
+   "客服": 4
+  },
+  "listing": 4,
+  "cs": 2,
+  "image": 1
+ }
+}
